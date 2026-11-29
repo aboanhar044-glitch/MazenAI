@@ -1,0 +1,6 @@
+{
+  "name": "استوديو التسويق",
+  "description": "استوديو التسويق الذكي لإنتاج فيديوهات تسويقية عمودية 9:16 MP4 بصوت ومؤثرات وتصاميم متجددة لبيانات المتجر",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
