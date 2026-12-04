@@ -15,14 +15,14 @@ export const StudioSelectorRow: React.FC<StudioSelectorRowProps> = ({
 }) => {
   return (
     <div className="w-full">
-      <label className="block text-[13px] text-[#CBD5E1] mb-1.5">{label}</label>
+      <label className="block text-[13px] text-slate-300 mb-1.5">{label}</label>
       <button
         type="button"
         onClick={onClick}
-        className="w-full min-h-[48px] rounded-[14px] bg-[#0F172A] border border-[rgba(148,163,184,0.18)] hover:border-[#F59E0B]/60 px-3.5 py-3 flex items-center justify-between gap-2 text-right transition-colors cursor-pointer"
+        className="w-full min-h-11 rounded-xl bg-[#070B14] border border-slate-800 hover:border-amber-500/60 px-3.5 py-2.5 flex items-center justify-between gap-2 text-right transition-colors cursor-pointer"
       >
-        <span className="text-[15px] text-[#F8FAFC] line-clamp-2 flex-1">{selectedText}</span>
-        <ChevronDown className="w-5 h-5 text-[#F59E0B] shrink-0" />
+        <span className="text-sm text-slate-100 line-clamp-1 flex-1">{selectedText}</span>
+        <ChevronDown className="w-4 h-4 text-amber-400 shrink-0" />
       </button>
     </div>
   );

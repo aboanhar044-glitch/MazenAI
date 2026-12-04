@@ -151,44 +151,55 @@ function masterVoicePcm(samples: Float32Array): Float32Array {
   return out;
 }
 
-export function generateSoundEffectsBed(durationSec: number): Float32Array {
+export type AmbientBedMode = 'none' | 'soft_pad' | 'soft_chime';
+
+export function generateSoundEffectsBed(
+  durationSec: number,
+  mode: AmbientBedMode = 'soft_pad'
+): Float32Array {
   const totalSamples = Math.max(TARGET_SAMPLE_RATE, Math.floor(durationSec * TARGET_SAMPLE_RATE));
   const out = new Float32Array(totalSamples);
-
-  const bpm = 112.0;
-  const beatPeriod = 60.0 / bpm;
-
-  const whooshCenters: number[] = [];
-  for (let c = 0; c < durationSec; c += 5.0) {
-    whooshCenters.push(c);
+  if (mode === 'none') {
+    return out;
   }
 
-  // Deterministic PRNG matching Android Random(42) aesthetic
-  let seed = 42;
-  const nextNoise = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return (seed / 0xffffffff) * 2 - 1;
-  };
+  const fadeEdge = Math.min(totalSamples / 4, Math.floor(0.8 * TARGET_SAMPLE_RATE));
 
-  for (let i = 0; i < totalSamples; i++) {
-    const t = i / TARGET_SAMPLE_RATE;
-    const beatPhase = (t % beatPeriod) / beatPeriod;
-    const kickEnv = Math.exp(-beatPhase * 18.0);
-    const kickFreq = 52.0 + 55.0 * Math.exp(-beatPhase * 24.0);
-    const subPulse = 0.03 * kickEnv * Math.sin(2.0 * Math.PI * kickFreq * t);
-
-    let whoosh = 0;
-    for (let w = 0; w < whooshCenters.length; w++) {
-      const delta = t - whooshCenters[w];
-      if (Math.abs(delta) < 0.22) {
-        const ratio = delta / 0.08;
-        const localEnv = Math.exp(-(ratio * ratio));
-        const freqMod = 0.5 + 0.5 * Math.sin(2.0 * Math.PI * 10.0 * delta);
-        whoosh += 0.045 * localEnv * nextNoise() * freqMod;
+  if (mode === 'soft_chime') {
+    // Gentle warm harmonic bell chime at scene intervals (every 6 seconds) — zero noise
+    const chimeNotes = [523.25, 659.25, 783.99, 587.33]; // C5, E5, G5, D5
+    const intervalSec = 6.0;
+    for (let c = 0; c * intervalSec < durationSec - 0.5; c++) {
+      const startSample = Math.floor(c * intervalSec * TARGET_SAMPLE_RATE);
+      const lenSamples = Math.min(totalSamples - startSample, Math.floor(2.2 * TARGET_SAMPLE_RATE));
+      const f0 = chimeNotes[c % chimeNotes.length];
+      for (let j = 0; j < lenSamples; j++) {
+        const tLocal = j / TARGET_SAMPLE_RATE;
+        const attack = Math.min(1, tLocal / 0.04);
+        const decay = Math.exp(-tLocal * 2.1);
+        const tone =
+          0.7 * Math.sin(2 * Math.PI * f0 * tLocal) +
+          0.25 * Math.sin(2 * Math.PI * f0 * 2.0 * tLocal) * Math.exp(-tLocal * 3.5);
+        out[startSample + j] += 0.032 * attack * decay * tone;
       }
     }
+    return out;
+  }
 
-    out[i] = Math.max(-0.6, Math.min(0.6, subPulse + whoosh));
+  // 'soft_pad': ultra-smooth low-volume warm triad sine pad (C4-E4-G4)
+  const padFreqs = [261.63, 329.63, 392.0];
+  for (let i = 0; i < totalSamples; i++) {
+    const t = i / TARGET_SAMPLE_RATE;
+    const breath = 0.72 + 0.28 * Math.sin(2 * Math.PI * 0.14 * t);
+    let edgeEnv = 1;
+    if (i < fadeEdge) edgeEnv = i / fadeEdge;
+    else if (totalSamples - 1 - i < fadeEdge) edgeEnv = (totalSamples - 1 - i) / fadeEdge;
+
+    let sample = 0;
+    for (let f = 0; f < padFreqs.length; f++) {
+      sample += Math.sin(2 * Math.PI * padFreqs[f] * t);
+    }
+    out[i] = 0.014 * breath * edgeEnv * (sample / padFreqs.length);
   }
 
   return out;
@@ -198,14 +209,21 @@ export function mixVoiceAndSfx(
   voice: Float32Array,
   sfx: Float32Array,
   targetDurationSec: number,
-  sfxGain = 0.55
+  sfxGain = 0.65
 ): Float32Array {
   const targetSamples = Math.max(TARGET_SAMPLE_RATE, Math.floor(targetDurationSec * TARGET_SAMPLE_RATE));
   const mixed = new Float32Array(targetSamples);
+  let voiceEnvelope = 0;
+
   for (let i = 0; i < targetSamples; i++) {
-    const v = i < voice.length ? voice[i] * 1.15 : 0;
-    const s = i < sfx.length ? sfx[i] * sfxGain : 0;
-    mixed[i] = Math.max(-0.98, Math.min(0.98, v + s));
+    const rawVoice = i < voice.length ? voice[i] : 0;
+    const absV = Math.abs(rawVoice);
+    // Smooth sidechain envelope so ambience ducks gently under speech
+    voiceEnvelope = absV > voiceEnvelope ? voiceEnvelope * 0.96 + absV * 0.04 : voiceEnvelope * 0.9992;
+    const duckFactor = Math.max(0.28, 1 - voiceEnvelope * 2.2);
+    const v = rawVoice * 1.05;
+    const s = i < sfx.length ? sfx[i] * sfxGain * duckFactor : 0;
+    mixed[i] = Math.max(-0.96, Math.min(0.96, v + s));
   }
   return mixed;
 }

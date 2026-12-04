@@ -114,7 +114,7 @@ export async function produceMarketingVideo(params: {
   ).filter((img): img is HTMLImageElement => img !== null);
 
   throwIfAborted(signal);
-  onProgress(18, 'تحليل صور المنتج بالذكاء الاصطناعي...');
+  onProgress(18, 'تجهيز السياق البصري للمشاهد...');
   const visualContext = await analyzeProductImages({
     imageDataUrls: request.images.map((i) => i.dataUrl),
     productName: request.productName,
@@ -124,7 +124,7 @@ export async function produceMarketingVideo(params: {
   });
 
   throwIfAborted(signal);
-  onProgress(38, 'تأليف السيناريو والحوار التسويقي...');
+  onProgress(38, 'تأليف السيناريو والحوار المتجدد...');
   const script = await generateScriptAndDialogue({
     request,
     visualContext,
@@ -132,50 +132,80 @@ export async function produceMarketingVideo(params: {
   });
 
   throwIfAborted(signal);
-  onProgress(56, 'توليد التعليق الصوتي والمؤثرات الصوتية...');
-  const voiceResult = await synthesizeVoiceover({
-    text: script.fullVoiceover,
-    voiceId: request.voiceId,
-    templateId: request.selectedTemplate.id,
-    signal,
-  });
-
-  throwIfAborted(signal);
+  const audioMode = request.audioMode ?? 'voice_only';
   const requestedMax = Math.max(10, Math.min(60, request.durationSeconds));
-  const totalDuration = Math.max(
-    8,
-    Math.min(
-      60,
-      Math.max(
-        voiceResult.durationSeconds + 0.6,
-        Math.min(requestedMax, voiceResult.durationSeconds + 1.5)
-      )
-    )
-  );
 
-  const sfxSamples = generateSoundEffectsBed(totalDuration);
-  const mixedPcm = mixVoiceAndSfx(voiceResult.samples44kMono, sfxSamples, totalDuration);
+  let totalDuration: number;
+  let mixedPcm: Float32Array;
+
+  if (audioMode === 'silent') {
+    onProgress(56, 'تجهيز الفيديو الصامت بدون مسار صوتي...');
+    totalDuration = Math.max(10, Math.min(60, requestedMax));
+    mixedPcm = new Float32Array(Math.floor(totalDuration * TARGET_SAMPLE_RATE));
+  } else {
+    onProgress(56, 'توليد التعليق الصوتي العربي الصافي...');
+    const voiceResult = await synthesizeVoiceover({
+      text: script.fullVoiceover,
+      voiceId: request.voiceId,
+      templateId: request.selectedTemplate.id,
+      signal,
+    });
+
+    throwIfAborted(signal);
+    totalDuration = Math.max(
+      8,
+      Math.min(
+        60,
+        Math.max(
+          voiceResult.durationSeconds + 0.6,
+          Math.min(requestedMax, voiceResult.durationSeconds + 1.5)
+        )
+      )
+    );
+
+    if (audioMode === 'voice_only') {
+      const targetSamples = Math.max(
+        TARGET_SAMPLE_RATE,
+        Math.floor(totalDuration * TARGET_SAMPLE_RATE)
+      );
+      mixedPcm = new Float32Array(targetSamples);
+      mixedPcm.set(
+        voiceResult.samples44kMono.subarray(
+          0,
+          Math.min(targetSamples, voiceResult.samples44kMono.length)
+        )
+      );
+    } else {
+      const bedMode = audioMode === 'voice_soft_chime' ? 'soft_chime' : 'soft_pad';
+      const sfxSamples = generateSoundEffectsBed(totalDuration, bedMode);
+      mixedPcm = mixVoiceAndSfx(voiceResult.samples44kMono, sfxSamples, totalDuration, 0.55);
+    }
+  }
 
   const parsedDisplayMode = Number.parseInt(request.displayModeId, 10);
   const baseLayout = Number.isNaN(parsedDisplayMode)
     ? Math.floor(Math.random() * 10)
     : ((parsedDisplayMode % 10) + 10) % 10;
 
+  const displayStoreName = request.storeName.trim();
+  const displaySubjectTitle =
+    request.productName.trim() || request.selectedTemplate.title;
+
   const scenes: MarketingScene[] =
     script.scenes.length > 0
       ? script.scenes
       : [
           {
-            caption: request.productName,
-            subBadge: request.storeName,
-            aiMotionPrompt: request.productName,
+            caption: displaySubjectTitle,
+            subBadge: displayStoreName || request.selectedTemplate.badge,
+            aiMotionPrompt: displaySubjectTitle,
           },
         ];
 
   onProgress(
     68,
     request.cutoutEnabled
-      ? 'قص صورة المنتج وتجهيز المشاهد الواقعية المتنوعة...'
+      ? 'قص الصورة وتجهيز المشاهد الواقعية المتنوعة...'
       : 'توليد المشاهد المتحركة وتصميم بطاقات المتجر...'
   );
 
@@ -241,7 +271,7 @@ export async function produceMarketingVideo(params: {
       height: VIDEO_HEIGHT,
       caption: scene.caption,
       badgeText: scene.subBadge,
-      storeName: request.storeName,
+      storeName: displayStoreName,
       phone: request.phone,
       address: request.address,
       layoutMode,
@@ -271,8 +301,8 @@ export async function produceMarketingVideo(params: {
     cameraAngle: preparedScenes[0].cameraAngle,
     lightingMood: preparedScenes[0].lightingMood,
     brandCardFallback: {
-      storeName: request.storeName,
-      subjectTitle: request.productName,
+      storeName: displayStoreName || request.selectedTemplate.badge,
+      subjectTitle: displaySubjectTitle,
       badgeText: scenes[0].subBadge,
       accentHex: request.selectedTemplate.accentHex,
     },

@@ -50,37 +50,42 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
   };
 
   return (
-    <div className="w-full rounded-[22px] bg-[#0F172A]/95 border border-[rgba(148,163,184,0.18)] p-4.5 flex flex-col items-center">
-      <h2 className="text-sm font-bold text-[#F8FAFC] mb-3.5 text-center">
-        معاينة الفيديو الجاهز للنشر (9:16)
-      </h2>
+    <div className="w-full rounded-2xl bg-[#0B1220] border border-slate-800/90 p-5 flex flex-col items-center">
+      <div className="w-full flex items-center justify-between pb-3 mb-4 border-b border-slate-800/80">
+        <h2 className="text-sm font-bold text-slate-100">معاينة الفيديو العمودي (9:16)</h2>
+        {productionState.status === 'completed' && (
+          <span className="text-xs text-slate-400 tabular-nums">
+            {productionState.durationSeconds} ث · {productionState.scenesCount} مشاهد
+          </span>
+        )}
+      </div>
 
       {productionState.status === 'processing' && (
-        <div className="w-full rounded-[14px] bg-[#F59E0B]/12 border border-[#F59E0B]/35 p-3.5 mb-3.5">
+        <div className="w-full rounded-xl bg-amber-500/10 border border-amber-500/35 p-3.5 mb-4">
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <span className="text-[13px] font-bold text-[#FBBF24] flex-1">
+            <span className="text-xs font-bold text-amber-300 flex-1">
               {productionState.stage}
             </span>
-            <span className="text-sm font-bold text-[#F59E0B] tabular-nums">
+            <span className="text-xs font-bold text-amber-400 tabular-nums">
               {productionState.progress}%
             </span>
           </div>
           <div className="w-full h-2 rounded-full bg-[#070B14] overflow-hidden mb-2">
             <div
-              className="h-full bg-[#F59E0B] transition-all duration-200 rounded-full"
+              className="h-full bg-amber-400 transition-all duration-200 rounded-full"
               style={{ width: `${Math.min(100, Math.max(0, productionState.progress))}%` }}
             />
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold text-[#CBD5E1] tabular-nums">
+            <span className="text-[11px] font-medium text-slate-300 tabular-nums">
               الوقت المنقضي: {productionState.elapsedSeconds}s
             </span>
             <button
               type="button"
               onClick={onCancelGeneration}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#FB7185] hover:text-white px-2 py-1 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-rose-400 hover:text-white px-2 py-1 rounded-lg cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
               <span>إلغاء</span>
             </button>
           </div>
@@ -88,29 +93,27 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
       )}
 
       {productionState.status === 'error' && (
-        <div className="w-full rounded-[14px] bg-[#E11D48]/14 border border-[#E11D48]/45 p-3.5 mb-3.5">
-          <div className="flex items-center gap-2 mb-1.5 text-[#FB7185] font-bold text-sm">
+        <div className="w-full rounded-xl bg-rose-500/12 border border-rose-500/45 p-3.5 mb-4">
+          <div className="flex items-center gap-2 mb-1.5 text-rose-400 font-bold text-xs">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span className="tabular-nums">
               تعذر إتمام إنتاج الفيديو ({productionState.elapsedSeconds}s)
             </span>
           </div>
-          <p className="text-[13px] text-[#F8FAFC] leading-5 mb-2.5">
-            {productionState.message}
-          </p>
+          <p className="text-xs text-slate-200 leading-5 mb-2.5">{productionState.message}</p>
           <button
             type="button"
             onClick={onRetryGeneration}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#FB7185] text-[#FB7185] hover:bg-[#FB7185]/15 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-400 text-rose-300 hover:bg-rose-500/15 text-xs font-bold cursor-pointer"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-3.5 h-3.5" />
             <span>إعادة المحاولة</span>
           </button>
         </div>
       )}
 
       {/* 9:16 Vertical Preview Frame */}
-      <div className="w-full max-w-[280px] aspect-[9/16] rounded-[26px] bg-[#030712] border-2 border-[#1E293B] overflow-hidden relative flex items-center justify-center">
+      <div className="w-full max-w-[280px] aspect-[9/16] rounded-3xl bg-[#030712] border border-slate-800 overflow-hidden relative flex items-center justify-center">
         {productionState.status === 'completed' ? (
           <StudioVideoPlayer
             videoUrl={productionState.videoUrl}
@@ -124,14 +127,14 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
                 alt="خلفية استوديو الفيديو"
                 referrerPolicy="no-referrer"
                 onError={() => setHeroImgFailed(true)}
-                className="absolute inset-0 w-full h-full object-cover opacity-25"
+                className="absolute inset-0 w-full h-full object-cover opacity-20"
               />
             )}
-            <div className="relative z-10 px-5 text-center flex flex-col items-center">
-              <Film className="w-11 h-11 text-[#F59E0B]/75 mb-3" />
-              <p className="text-[13px] text-[#CBD5E1] leading-5">
-                بعد إدخال البيانات واختيار الصور والضغط على "إنتاج الفيديو"، سيظهر الفيديو
-                النهائي هنا للمعاينة والحفظ المباشر.
+            <div className="relative z-10 px-6 text-center flex flex-col items-center">
+              <Film className="w-10 h-10 text-amber-400/75 mb-3" />
+              <p className="text-xs text-slate-300 leading-6">
+                اضغط على زر الإنتاج الآن وسيقوم الاستوديو بتوليد الفيديو بالكامل مع إمكانية تخصيص
+                أي خيار حسب رغبتك.
               </p>
             </div>
           </div>
@@ -139,56 +142,49 @@ export const VideoPreviewPanel: React.FC<VideoPreviewPanelProps> = ({
       </div>
 
       {productionState.status === 'completed' && (
-        <div className="w-full mt-3.5 space-y-2.5">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-[10px] bg-[#1E293B] py-2 px-1.5 text-center text-[11px] font-semibold text-[#FBBF24] tabular-nums">
-              المدة: {productionState.durationSeconds} ث
-            </div>
-            <div className="rounded-[10px] bg-[#1E293B] py-2 px-1.5 text-center text-[11px] font-semibold text-[#38BDF8] tabular-nums">
-              المشاهد: {productionState.scenesCount} · نمط {productionState.layoutMode + 1}
-            </div>
-          </div>
-
+        <div className="w-full mt-4 space-y-2.5">
           <button
             type="button"
             onClick={onSaveToDevice}
-            className="w-full h-[50px] rounded-[14px] bg-[#10B981] hover:bg-[#059669] text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>حفظ الفيديو ({productionState.fileExtension.toUpperCase()}) الآن</span>
+            <span>حفظ الفيديو ({productionState.fileExtension.toUpperCase()})</span>
           </button>
 
           <button
             type="button"
             onClick={onShareVideo}
-            className="w-full h-[48px] rounded-[14px] border border-[#F59E0B]/60 text-[#FBBF24] hover:bg-[#F59E0B]/10 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full h-11 rounded-xl border border-amber-500/50 text-amber-300 hover:bg-amber-500/10 font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Share2 className="w-4 h-4" />
             <span>مشاركة الفيديو</span>
           </button>
 
           {actionFeedback && (
-            <div className="w-full rounded-[12px] bg-[#10B981]/15 border border-[#10B981]/40 p-3 text-[13px] text-[#F8FAFC]">
+            <div className="w-full rounded-xl bg-emerald-500/12 border border-emerald-500/35 p-3 text-xs text-slate-100">
               {actionFeedback}
             </div>
           )}
 
-          <div className="w-full rounded-[14px] bg-[#070B14] border border-[rgba(148,163,184,0.18)] p-3.5 mt-1">
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-sm font-bold text-[#F59E0B]">النص المنطوق المولد:</span>
-              <button
-                type="button"
-                onClick={() => handleCopyScript(productionState.voiceoverScript)}
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#38BDF8] hover:text-white cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>{copiedNotice ? 'تم النسخ' : 'نسخ النص'}</span>
-              </button>
+          {productionState.voiceoverScript && (
+            <div className="w-full pt-3 mt-1 border-t border-slate-800/80">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-xs font-bold text-amber-400">النص الصوتي المولّد</span>
+                <button
+                  type="button"
+                  onClick={() => handleCopyScript(productionState.voiceoverScript)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-sky-400 hover:text-white cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{copiedNotice ? 'تم النسخ' : 'نسخ النص'}</span>
+                </button>
+              </div>
+              <p className="text-xs text-slate-300 leading-6 whitespace-pre-line">
+                {productionState.voiceoverScript}
+              </p>
             </div>
-            <p className="text-[13px] text-[#CBD5E1] leading-6 whitespace-pre-line">
-              {productionState.voiceoverScript}
-            </p>
-          </div>
+          )}
         </div>
       )}
     </div>
@@ -273,7 +269,7 @@ const StudioVideoPlayer: React.FC<{ videoUrl: string; fallbackDuration: number }
               if (videoRef.current) videoRef.current.currentTime = t;
             }}
             aria-label="شريط تقدم الفيديو"
-            className="flex-1 h-1 accent-[#F59E0B] cursor-pointer"
+            className="flex-1 h-1 accent-amber-500 cursor-pointer"
           />
           <span>{formatSec(duration)}</span>
         </div>

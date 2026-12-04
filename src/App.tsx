@@ -1,10 +1,9 @@
 import { useState } from 'react';
+import { StudioRoute } from './components/StudioHeader';
 import { useStudioStore } from './hooks/useStudioStore';
 import { StudioScreen } from './screens/StudioScreen';
 import { TemplateSelectionScreen } from './screens/TemplateSelectionScreen';
 import { VoiceOverStudioScreen } from './screens/VoiceOverStudioScreen';
-
-type StudioRoute = 'templates' | 'studio' | 'voiceover';
 
 export function App() {
   const [routeStack, setRouteStack] = useState<StudioRoute[]>(['templates']);
@@ -37,7 +36,7 @@ export function App() {
         selectedTemplate={store.formState.selectedTemplate}
         onSelectTemplate={(template) => store.selectTemplate(template, true)}
         onContinueToStudio={() => navigateTo('studio')}
-        onOpenVoiceOverStudio={() => navigateTo('voiceover')}
+        onNavigate={navigateTo}
       />
     );
   }
@@ -61,6 +60,7 @@ export function App() {
         }}
         onNavigateBack={popBack}
         onChangeTemplate={resetToTemplates}
+        onNavigate={navigateTo}
       />
     );
   }
@@ -81,8 +81,8 @@ export function App() {
       onShareVideo={() => {
         void store.shareCompletedVideo();
       }}
-      onChangeTemplate={popBack}
-      onOpenVoiceOverStudio={() => navigateTo('voiceover')}
+      onChangeTemplate={resetToTemplates}
+      onNavigate={navigateTo}
     />
   );
 }

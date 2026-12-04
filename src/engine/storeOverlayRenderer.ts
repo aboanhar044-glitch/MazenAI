@@ -204,38 +204,41 @@ export function buildStaticOverlay(params: {
     ctx.restore();
   }
 
-  // Store Header
+  const hasStoreName = Boolean(storeName.trim());
   const topBoxX = mode === 8 ? 28 : 44;
   const topBoxY = height * 0.042;
   const topBoxW = mode === 8 ? width - 56 : width - 88;
   const topBoxH = height * 0.07;
-  const headerRadius = mode === 2 || mode === 7 ? 16 : mode === 6 ? 24 : 36;
 
-  ctx.fillStyle =
-    mode === 6
-      ? 'rgba(255, 255, 255, 0.12)'
-      : mode === 7 || mode === 9
-        ? 'rgba(10, 14, 24, 0.92)'
-        : mode === 0 || mode === 3
-          ? 'rgba(15, 23, 42, 0.78)'
-          : mode === 5
-            ? 'rgba(10, 14, 24, 0.90)'
-            : 'rgba(17, 24, 39, 0.73)';
-  drawRoundedRectPath(ctx, topBoxX, topBoxY, topBoxW, topBoxH, headerRadius);
-  ctx.fill();
+  if (hasStoreName) {
+    const headerRadius = mode === 2 || mode === 7 ? 16 : mode === 6 ? 24 : 36;
 
-  ctx.strokeStyle = mode === 6 ? 'rgba(255, 255, 255, 0.38)' : accentColor;
-  ctx.lineWidth = mode === 0 || mode === 3 || mode === 9 ? 3.2 : 2;
-  ctx.stroke();
+    ctx.fillStyle =
+      mode === 6
+        ? 'rgba(255, 255, 255, 0.12)'
+        : mode === 7 || mode === 9
+          ? 'rgba(10, 14, 24, 0.92)'
+          : mode === 0 || mode === 3
+            ? 'rgba(15, 23, 42, 0.78)'
+            : mode === 5
+              ? 'rgba(10, 14, 24, 0.90)'
+              : 'rgba(17, 24, 39, 0.73)';
+    drawRoundedRectPath(ctx, topBoxX, topBoxY, topBoxW, topBoxH, headerRadius);
+    ctx.fill();
 
-  if (mode === 8) {
-    ctx.fillStyle = accentColor;
-    ctx.fillRect(topBoxX + topBoxW - 14, topBoxY + 14, 6, topBoxH - 28);
+    ctx.strokeStyle = mode === 6 ? 'rgba(255, 255, 255, 0.38)' : accentColor;
+    ctx.lineWidth = mode === 0 || mode === 3 || mode === 9 ? 3.2 : 2;
+    ctx.stroke();
+
+    if (mode === 8) {
+      ctx.fillStyle = accentColor;
+      ctx.fillRect(topBoxX + topBoxW - 14, topBoxY + 14, 6, topBoxH - 28);
+    }
+
+    ctx.font = 'bold 30px Cairo, sans-serif';
+    ctx.fillStyle = mode === 5 || mode === 6 ? '#FFFFFF' : '#FFD859';
+    wrapAndDrawCenteredText(ctx, storeName, width - 120, width / 2, topBoxY + topBoxH / 2, 34, 2);
   }
-
-  ctx.font = 'bold 30px Cairo, sans-serif';
-  ctx.fillStyle = mode === 5 || mode === 6 ? '#FFFFFF' : '#FFD859';
-  wrapAndDrawCenteredText(ctx, storeName, width - 120, width / 2, topBoxY + topBoxH / 2, 34, 2);
 
   // Badge Pill
   if (badgeText.trim()) {
@@ -244,7 +247,7 @@ export function buildStaticOverlay(params: {
     const badgeW = Math.min(width * 0.65, Math.max(140, measuredW));
     const badgeH = 42;
     const badgeX = (width - badgeW) / 2;
-    const badgeY = topBoxY + topBoxH + 12;
+    const badgeY = hasStoreName ? topBoxY + topBoxH + 12 : topBoxY + 8;
 
     drawRoundedRectPath(ctx, badgeX, badgeY, badgeW, badgeH, mode === 7 ? 10 : 21);
     if (mode === 1 || mode === 3 || mode === 5 || mode === 7) {
@@ -270,6 +273,10 @@ export function buildStaticOverlay(params: {
     );
   }
 
+  const cleanPhone = phone.trim();
+  const cleanAddress = address.trim();
+  const hasFooter = Boolean(cleanPhone || cleanAddress);
+
   // Scene Caption
   ctx.save();
   ctx.font = 'bold 34px Cairo, sans-serif';
@@ -277,10 +284,22 @@ export function buildStaticOverlay(params: {
   ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
   ctx.shadowBlur = 10;
   ctx.shadowOffsetY = 3;
-  wrapAndDrawCenteredText(ctx, caption, width - 84, width / 2, height * 0.748, 42, 3);
+  wrapAndDrawCenteredText(
+    ctx,
+    caption,
+    width - 84,
+    width / 2,
+    hasFooter ? height * 0.748 : height * 0.835,
+    42,
+    3
+  );
   ctx.restore();
 
-  // Contact Footer
+  if (!hasFooter) {
+    return overlay;
+  }
+
+  // Contact Footer (adapts gracefully if only phone or only address is provided)
   const footerBg =
     mode === 6
       ? 'rgba(255, 255, 255, 0.13)'
@@ -288,7 +307,7 @@ export function buildStaticOverlay(params: {
         ? 'rgba(7, 11, 20, 0.92)'
         : 'rgba(15, 23, 42, 0.83)';
 
-  if (mode === 2 || mode === 4 || mode === 8) {
+  if ((mode === 2 || mode === 4 || mode === 8) && cleanPhone && cleanAddress) {
     const radius = mode === 2 || mode === 8 ? 16 : 28;
     const cardW = width - 96;
 
@@ -303,7 +322,7 @@ export function buildStaticOverlay(params: {
 
     ctx.font = 'bold 22px Cairo, sans-serif';
     ctx.fillStyle = mode === 8 ? accentColor : '#E2E8F0';
-    wrapAndDrawCenteredText(ctx, `📞 ${phone}`, width - 120, width / 2, phoneY + phoneH / 2, 26, 1);
+    wrapAndDrawCenteredText(ctx, `📞 ${cleanPhone}`, width - 120, width / 2, phoneY + phoneH / 2, 26, 1);
 
     const addrY = height * 0.887;
     const addrH = height * 0.059;
@@ -314,13 +333,14 @@ export function buildStaticOverlay(params: {
     ctx.stroke();
 
     ctx.fillStyle = '#E2E8F0';
-    wrapAndDrawCenteredText(ctx, `📍 ${address}`, width - 120, width / 2, addrY + addrH / 2, 26, 2);
+    wrapAndDrawCenteredText(ctx, `📍 ${cleanAddress}`, width - 120, width / 2, addrY + addrH / 2, 26, 2);
   } else {
     const radius = mode === 5 || mode === 7 ? 18 : 28;
     const cardX = 42;
-    const cardY = height * 0.822;
     const cardW = width - 84;
-    const cardH = height * 0.12;
+    const singleLineOnly = Boolean(cleanPhone) !== Boolean(cleanAddress);
+    const cardY = singleLineOnly ? height * 0.848 : height * 0.822;
+    const cardH = singleLineOnly ? height * 0.078 : height * 0.12;
 
     drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, radius);
     ctx.fillStyle = footerBg;
@@ -329,13 +349,23 @@ export function buildStaticOverlay(params: {
     ctx.lineWidth = mode === 9 ? 3 : 2.2;
     ctx.stroke();
 
-    ctx.font = 'bold 25px Cairo, sans-serif';
-    ctx.fillStyle = mode === 6 ? '#FFFFFF' : accentColor;
-    wrapAndDrawCenteredText(ctx, `📞 ${phone}`, width - 110, width / 2, cardY + cardH * 0.34, 28, 1);
+    if (cleanPhone && cleanAddress) {
+      ctx.font = 'bold 25px Cairo, sans-serif';
+      ctx.fillStyle = mode === 6 ? '#FFFFFF' : accentColor;
+      wrapAndDrawCenteredText(ctx, `📞 ${cleanPhone}`, width - 110, width / 2, cardY + cardH * 0.34, 28, 1);
 
-    ctx.font = 'bold 22px Cairo, sans-serif';
-    ctx.fillStyle = '#E2E8F0';
-    wrapAndDrawCenteredText(ctx, `📍 ${address}`, width - 110, width / 2, cardY + cardH * 0.72, 26, 2);
+      ctx.font = 'bold 22px Cairo, sans-serif';
+      ctx.fillStyle = '#E2E8F0';
+      wrapAndDrawCenteredText(ctx, `📍 ${cleanAddress}`, width - 110, width / 2, cardY + cardH * 0.72, 26, 2);
+    } else if (cleanPhone) {
+      ctx.font = 'bold 25px Cairo, sans-serif';
+      ctx.fillStyle = mode === 6 ? '#FFFFFF' : accentColor;
+      wrapAndDrawCenteredText(ctx, `📞 ${cleanPhone}`, width - 110, width / 2, cardY + cardH / 2, 28, 1);
+    } else if (cleanAddress) {
+      ctx.font = 'bold 23px Cairo, sans-serif';
+      ctx.fillStyle = '#E2E8F0';
+      wrapAndDrawCenteredText(ctx, `📍 ${cleanAddress}`, width - 110, width / 2, cardY + cardH / 2, 26, 2);
+    }
   }
 
   return overlay;

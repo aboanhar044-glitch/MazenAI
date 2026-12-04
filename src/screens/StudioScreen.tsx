@@ -1,12 +1,14 @@
 import React, { useRef, useState } from 'react';
 import {
-  Clapperboard,
+  AudioLines,
   ImagePlus,
   Loader2,
   Scissors,
   SlidersHorizontal,
   Sparkles,
   Store,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import {
@@ -15,8 +17,10 @@ import {
   StudioSelectorRow,
   VideoStylePickerModal,
 } from '../components/OptionPickers';
+import { StudioHeader, StudioRoute } from '../components/StudioHeader';
 import { VideoPreviewPanel } from '../components/VideoPreviewPanel';
 import {
+  AUDIO_MODE_OPTIONS,
   DURATION_OPTIONS,
   SCENE_VIEWING_OPTIONS,
   STORE_DISPLAY_MODES,
@@ -50,7 +54,7 @@ interface StudioScreenProps {
   onSaveVideoToDevice: () => void;
   onShareVideo: () => void;
   onChangeTemplate: () => void;
-  onOpenVoiceOverStudio: () => void;
+  onNavigate: (route: StudioRoute) => void;
 }
 
 export const StudioScreen: React.FC<StudioScreenProps> = ({
@@ -65,7 +69,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
   onSaveVideoToDevice,
   onShareVideo,
   onChangeTemplate,
-  onOpenVoiceOverStudio,
+  onNavigate,
 }) => {
   const [activeModal, setActiveModal] = useState<ActiveModal>('NONE');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -84,7 +88,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
 
   const sceneTypesSummary =
     formState.selectedSceneTypes.length === 0
-      ? 'تلقائي متنوع (مشاهد واقعية متناسقة مع التعليق الصوتي)'
+      ? 'تلقائي متنوع (مشاهد واقعية متناسقة مع التعليق)'
       : formState.selectedSceneTypes
           .map((id) => SCENE_VIEWING_OPTIONS.find((o) => o.id === id)?.label ?? id)
           .join(' · ');
@@ -98,162 +102,148 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
 
   return (
     <div className="min-h-screen bg-[#070B14] flex flex-col">
-      {/* Top Header */}
-      <header className="relative border-b border-[rgba(148,163,184,0.18)] bg-[#020617]/90 overflow-hidden">
-        <img
-          src="/images/img_studio_hero.jpg"
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
-          className="absolute inset-0 w-full h-full object-cover opacity-16 pointer-events-none"
-        />
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-3">
-          <div className="flex items-center gap-2 mb-0.5">
-            <Clapperboard className="w-[22px] h-[22px] text-[#F59E0B] shrink-0" />
-            <h1 className="text-base font-extrabold text-[#FBBF24]">
-              استوديو التسويق الذكي للفيديو (9:16 MP4)
-            </h1>
-          </div>
-          <p className="text-[11px] text-[#94A3B8]">
-            تصميم فوري على المتصفح • صوت بشري • مؤثرات • أنماط متجددة لبيانات المتجر
-          </p>
-        </div>
-      </header>
+      <StudioHeader
+        activeRoute="studio"
+        onNavigate={onNavigate}
+        selectedTemplateTitle={formState.selectedTemplate.title}
+      />
 
       {/* Main Split Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Form Column (7 cols on lg+) */}
-          <div className="lg:col-span-7 space-y-4">
-            {/* Active Template Banner */}
-            <div
-              className="rounded-[18px] p-3.5 space-y-2.5 border"
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Form Column */}
+          <div className="lg:col-span-7 space-y-5">
+            {/* Active Template & Mode Summary Card */}
+            <section
+              className="rounded-2xl p-4 sm:p-5 border transition-colors"
               style={{
-                backgroundColor: `${accent}1F`,
-                borderColor: `${accent}8C`,
+                backgroundColor: `${accent}14`,
+                borderColor: `${accent}66`,
               }}
             >
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-semibold" style={{ color: accent }}>
-                    القالب المختار:
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="text-xs font-bold" style={{ color: accent }}>
+                    {isCollectionTemplate
+                      ? 'تصميم فيديو تذكير عام لعملاء المتجر بالسداد'
+                      : 'التصميم التسويقي المختار'}
                   </div>
-                  <div className="text-sm font-bold text-[#F8FAFC]">
+                  <h1 className="text-base sm:text-lg font-extrabold text-slate-50">
                     {formState.selectedTemplate.title}
-                  </div>
-                  <p className="text-[11px] text-[#CBD5E1] line-clamp-2">
-                    {formState.selectedTemplate.subtitle}
+                  </h1>
+                  <p className="text-xs text-slate-300 leading-5">
+                    {isCollectionTemplate
+                      ? 'يولّد التطبيق تلقائياً صياغات راقية ومشاهد متنوعة خاصة بالمتجر بدون أسماء عملاء أو مبالغ محددة. كل الخيارات أدناه اختيارية.'
+                      : formState.selectedTemplate.subtitle}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onChangeTemplate}
-                  style={{ borderColor: accent, color: accent }}
-                  className="px-3.5 py-2 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 hover:bg-white/5 transition-colors cursor-pointer"
-                >
-                  تغيير القالب
-                </button>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={onChangeTemplate}
+                    style={{ borderColor: `${accent}99`, color: accent }}
+                    className="h-10 px-3.5 rounded-xl border text-xs font-bold whitespace-nowrap hover:bg-white/5 transition-colors cursor-pointer"
+                  >
+                    تغيير التصميم
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 1: Store Identity (Optional) */}
+            <section className="rounded-2xl bg-[#0B1220] border border-slate-800/90 p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+                <div className="flex items-center gap-2 text-slate-100">
+                  <Store className="w-5 h-5 text-amber-400 shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold">
+                    {isCollectionTemplate
+                      ? 'هوية المتجر (اختياري)'
+                      : 'بيانات المتجر (اختياري)'}
+                  </h2>
+                </div>
+                <span className="text-xs text-slate-400">يمكنك تركها فارغة</span>
               </div>
 
-              <button
-                type="button"
-                onClick={onOpenVoiceOverStudio}
-                className="w-full py-2.5 px-4 rounded-xl border border-[#38BDF8]/70 text-[#38BDF8] hover:bg-[#38BDF8]/10 text-xs font-bold transition-colors cursor-pointer"
-              >
-                استوديو التعليق الصوتي (WAV)
-              </button>
-            </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <StudioInput
+                  label="اسم المتجر أو العلامة"
+                  optional
+                  value={formState.storeName}
+                  onChange={(val) => onUpdateField('storeName', val)}
+                  placeholder="مثال: متجر النخبة الحديثة"
+                />
 
-            {/* Section 1: Store Details */}
-            <section className="rounded-[20px] bg-[#0F172A]/88 border border-[rgba(148,163,184,0.18)] p-4 space-y-3">
-              <div className="flex items-center gap-2 text-[#FB7185]">
-                <Store className="w-5 h-5 shrink-0" />
-                <h2 className="text-sm font-bold">
-                  أولاً: بيانات المتجر (تُنطق بالصوت وتُظهر بتصاميم متغيرة)
-                </h2>
+                <StudioInput
+                  label={isCollectionTemplate ? 'رقم التواصل أو التحويل' : 'رقم التواصل أو الواتساب'}
+                  optional
+                  value={formState.phone}
+                  onChange={(val) => onUpdateField('phone', val)}
+                  placeholder="مثال: 777123456"
+                />
               </div>
 
               <StudioInput
-                label="اسم المتجر أو الشركة *"
-                value={formState.storeName}
-                onChange={(val) => onUpdateField('storeName', val)}
-                placeholder="مثال: متجر النخبة الحديثة"
-              />
-
-              <StudioInput
-                label="أرقام التواصل / الواتساب *"
-                value={formState.phone}
-                onChange={(val) => onUpdateField('phone', val)}
-                placeholder="مثال: 777123456 - 733987654"
-              />
-
-              <StudioInput
-                label="عنوان المتجر أو الفروع *"
+                label="العنوان أو الفرع"
+                optional
                 value={formState.address}
                 onChange={(val) => onUpdateField('address', val)}
-                placeholder="مثال: صنعاء — شارع حدة جوار جولة المصباحي"
+                placeholder="مثال: شارع حدة — الفرع الرئيسي"
               />
 
               <StudioSelectorRow
-                label="طريقة عرض بيانات المتجر على الفيديو"
+                label="تصميم إطارات المتجر على الفيديو"
                 selectedText={displayLabel}
                 onClick={() => setActiveModal('DISPLAY_MODE')}
               />
             </section>
 
-            {/* Section 2: Product / Debt Subject & Images */}
-            <section className="rounded-[20px] bg-[#0F172A]/88 border border-[rgba(148,163,184,0.18)] p-4 space-y-3">
-              <div className="flex items-center gap-2 text-[#FBBF24]">
-                <ImagePlus className="w-5 h-5 shrink-0" />
-                <h2 className="text-sm font-bold">
-                  {isCollectionTemplate
-                    ? 'ثانياً: تفاصيل المديونية / الفاتورة والشعار'
-                    : 'ثانياً: المنتج والصور من جهازك'}
-                </h2>
+            {/* Section 2: Product Info (Commercial only) + Optional Images / Logo */}
+            <section className="rounded-2xl bg-[#0B1220] border border-slate-800/90 p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+                <div className="flex items-center gap-2 text-slate-100">
+                  <ImagePlus className="w-5 h-5 text-amber-400 shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold">
+                    {isCollectionTemplate
+                      ? 'شعار المتجر أو صورة مرفقة (اختياري)'
+                      : 'المنتج والصور (اختياري)'}
+                  </h2>
+                </div>
+                <span className="text-xs text-slate-400">يُنشئ التطبيق بطاقات أنيقة تلقائياً</span>
               </div>
 
-              <StudioInput
-                label={
-                  isCollectionTemplate
-                    ? 'موضوع المديونية / رقم الفاتورة أو الحساب *'
-                    : 'نوع / اسم المنتج المطلوب تسويقه *'
-                }
-                value={formState.productName}
-                onChange={(val) => onUpdateField('productName', val)}
-                placeholder={
-                  isCollectionTemplate
-                    ? 'مثال: رصيد الحساب الشهري / فاتورة رقم 1045'
-                    : 'مثال: سماعة لاسلكية بعزل ضوضاء'
-                }
-              />
+              {!isCollectionTemplate && (
+                <>
+                  <StudioInput
+                    label="اسم أو نوع المنتج"
+                    optional
+                    value={formState.productName}
+                    onChange={(val) => onUpdateField('productName', val)}
+                    placeholder="مثال: سماعة لاسلكية بعزل ضوضاء"
+                  />
+
+                  <div>
+                    <label className="flex items-center justify-between text-[13px] text-slate-300 mb-1.5">
+                      <span>وصف ومميزات المنتج</span>
+                      <span className="text-[11px] text-slate-500">اختياري</span>
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={formState.productDetails}
+                      onChange={(e) => onUpdateField('productDetails', e.target.value)}
+                      placeholder="اذكر المميزات، الخامة، السعر أو العرض..."
+                      className="w-full rounded-xl bg-[#070B14] border border-slate-800 focus:border-amber-500 focus:outline-none px-3.5 py-2.5 text-sm text-slate-50 placeholder:text-slate-500 resize-y"
+                    />
+                  </div>
+                </>
+              )}
 
               <div>
-                <label className="block text-[13px] text-[#CBD5E1] mb-1.5">
+                <p className="text-xs text-slate-400 mb-2.5 leading-5">
                   {isCollectionTemplate
-                    ? 'تفاصيل المبلغ المستحق وشروط السداد *'
-                    : 'وصف ومميزات المنتج *'}
-                </label>
-                <textarea
-                  rows={3}
-                  value={formState.productDetails}
-                  onChange={(e) => onUpdateField('productDetails', e.target.value)}
-                  placeholder={
-                    isCollectionTemplate
-                      ? 'اذكر قيمة المبلغ أو الدفعة، موعد السداد، أو إمكانية التقسيط والتحويل...'
-                      : 'اذكر المميزات، الخامة، السعر أو العرض، والضمان...'
-                  }
-                  className="w-full rounded-[14px] bg-[#0F172A] border border-[rgba(148,163,184,0.18)] focus:border-[#F59E0B] focus:outline-none px-3.5 py-3 text-[15px] text-[#F8FAFC] placeholder:text-[#94A3B8] resize-y"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[13px] text-[#CBD5E1] mb-2">
-                  {isCollectionTemplate
-                    ? 'إضافة شعار المتجر أو صورة فاتورة (اختياري — يُنشئ بطاقة إشعار إذا تركته فارغاً)'
-                    : 'اختيار صورة أو عدة صور للمنتج *'}
-                </label>
+                    ? 'يمكنك رفع شعار المتجر أو صورة خاصة ليتم دمجها في مشاهد الفيديو، أو تركه فارغاً ليقوم الاستوديو بتوليد بطاقات عرض متجددة باسم المتجر.'
+                    : 'اختر صورة واحدة أو عدة صور للمنتج (حتى 8 صور)، أو اتركه فارغاً لتوليد عرض تعريفي متكامل.'}
+                </p>
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -270,12 +260,14 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="w-full h-[48px] rounded-[14px] bg-[#F59E0B] hover:bg-[#D97706] text-[#070B14] font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full h-11 rounded-xl border border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <ImagePlus className="w-5 h-5" />
+                  <ImagePlus className="w-4 h-4" />
                   <span>
                     {formState.images.length === 0
-                      ? 'اختر صور المنتج من الجهاز'
+                      ? isCollectionTemplate
+                        ? 'إضافة شعار المتجر أو صور (اختياري)'
+                        : 'اختيار صور المنتج من الجهاز (اختياري)'
                       : `إضافة صور أخرى (${formState.images.length}/8)`}
                   </span>
                 </button>
@@ -288,9 +280,9 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
                           ? img.cutoutPreviewUrl
                           : img.previewUrl;
                       return (
-                        <div key={img.id} className="relative w-[92px] h-[92px] shrink-0">
+                        <div key={img.id} className="relative w-22 h-22 shrink-0">
                           <div
-                            className="w-full h-full rounded-xl border border-[rgba(148,163,184,0.22)] overflow-hidden flex items-center justify-center"
+                            className="w-full h-full rounded-xl border border-slate-700/80 overflow-hidden flex items-center justify-center"
                             style={
                               formState.cutoutEnabled && img.cutoutPreviewUrl
                                 ? {
@@ -313,16 +305,11 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
                               }`}
                             />
                           </div>
-                          {formState.cutoutEnabled && img.cutoutPreviewUrl && (
-                            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-black/75 text-[9px] font-bold text-[#34D399]">
-                              تم القص
-                            </span>
-                          )}
                           <button
                             type="button"
                             onClick={() => onRemoveImage(img.id)}
                             aria-label="حذف الصورة"
-                            className="absolute top-1 left-1 w-6 h-6 rounded-full bg-black/75 hover:bg-black text-white flex items-center justify-center cursor-pointer"
+                            className="absolute top-1 left-1 w-6 h-6 rounded-full bg-black/80 hover:bg-black text-white flex items-center justify-center cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -332,91 +319,142 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
                   </div>
                 )}
 
-                {/* Product Cutout Controls */}
-                <div className="mt-3 rounded-[14px] bg-[#070B14]/75 border border-[rgba(148,163,184,0.16)] p-3 space-y-2.5">
-                  <label className="flex items-center justify-between gap-3 cursor-pointer">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <Scissors className="w-4 h-4 text-[#34D399] shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-bold text-[#F8FAFC]">
-                          قص صورة المنتج تلقائياً ووضعه في مشاهد واقعية
+                {formState.images.length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-slate-800/80 space-y-2.5">
+                    <label className="flex items-center justify-between gap-3 cursor-pointer">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <Scissors className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-semibold text-slate-100">
+                            عزل الخلفية تلقائياً ودمج الصورة في المشهد
+                          </div>
                         </div>
-                        <div className="text-[11px] text-[#94A3B8]">
-                          يعزل المنتج من الخلفية ويدمجه بظلال واقعية على منصات ومشاهد متغيرة
-                        </div>
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={formState.cutoutEnabled}
-                      onChange={(e) => onUpdateField('cutoutEnabled', e.target.checked)}
-                      className="w-5 h-5 accent-[#10B981] rounded cursor-pointer shrink-0"
-                    />
-                  </label>
-
-                  {formState.cutoutEnabled && (
-                    <div>
-                      <div className="flex items-center justify-between text-[11px] text-[#CBD5E1] mb-1">
-                        <span>دقة قص الخلفية (عدّلها إذا بقي جزء من الخلفية)</span>
-                        <span className="font-bold text-[#34D399] tabular-nums" dir="ltr">
-                          {Math.round(formState.cutoutSensitivity * 100)}%
-                        </span>
                       </div>
                       <input
-                        type="range"
-                        min={0.15}
-                        max={0.9}
-                        step={0.05}
-                        value={formState.cutoutSensitivity}
-                        onChange={(e) =>
-                          onUpdateField('cutoutSensitivity', parseFloat(e.target.value))
-                        }
-                        className="w-full accent-[#10B981] cursor-pointer"
+                        type="checkbox"
+                        checked={formState.cutoutEnabled}
+                        onChange={(e) => onUpdateField('cutoutEnabled', e.target.checked)}
+                        className="w-4 h-4 accent-emerald-500 rounded cursor-pointer shrink-0"
                       />
-                    </div>
-                  )}
-                </div>
+                    </label>
+
+                    {formState.cutoutEnabled && (
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                          <span>دقة عزل الخلفية</span>
+                          <span className="font-bold text-emerald-400 tabular-nums" dir="ltr">
+                            {Math.round(formState.cutoutSensitivity * 100)}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.15}
+                          max={0.9}
+                          step={0.05}
+                          value={formState.cutoutSensitivity}
+                          onChange={(e) =>
+                            onUpdateField('cutoutSensitivity', parseFloat(e.target.value))
+                          }
+                          className="w-full accent-emerald-500 cursor-pointer"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </section>
 
-            {/* Section 3: Video Options & Store Needs */}
-            <section className="rounded-[20px] bg-[#0F172A]/88 border border-[rgba(148,163,184,0.18)] p-4 space-y-3">
-              <div className="flex items-center gap-2 text-[#38BDF8]">
-                <SlidersHorizontal className="w-5 h-5 shrink-0" />
-                <h2 className="text-sm font-bold">
-                  ثالثاً: خيارات الفيديو واحتياجات صاحب المتجر
-                </h2>
+            {/* Section 3: Creative Style, Scenes & Clean Audio Options */}
+            <section className="rounded-2xl bg-[#0B1220] border border-slate-800/90 p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
+                <div className="flex items-center gap-2 text-slate-100">
+                  <SlidersHorizontal className="w-5 h-5 text-sky-400 shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold">الأسلوب والمشاهد والصوت</h2>
+                </div>
+                <span className="text-xs text-slate-400">تخصيص اختياري</span>
               </div>
 
-              <StudioSelectorRow
-                label="أنواع المشاهد والمشاهدة المطلوبة (أمام خلفية واقعية)"
-                selectedText={sceneTypesSummary}
-                onClick={() => setActiveModal('SCENE_TYPES')}
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <StudioSelectorRow
+                  label="أنواع المشاهد والخلفيات"
+                  selectedText={sceneTypesSummary}
+                  onClick={() => setActiveModal('SCENE_TYPES')}
+                />
 
-              <StudioSelectorRow
-                label="اختر شكل ونمط الفيديو (240 خيار متنوع)"
-                selectedText={formState.videoStyle}
-                onClick={() => setActiveModal('VIDEO_STYLE')}
-              />
+                <StudioSelectorRow
+                  label="أسلوب ونمط الفيديو"
+                  selectedText={formState.videoStyle}
+                  onClick={() => setActiveModal('VIDEO_STYLE')}
+                />
 
-              <StudioSelectorRow
-                label="ما هو الاحتياج الأساسي الذي يريده صاحب المتجر في الفيديو؟"
-                selectedText={formState.storeNeed}
-                onClick={() => setActiveModal('STORE_NEED')}
-              />
+                <StudioSelectorRow
+                  label="الهدف الأساسي للفيديو"
+                  selectedText={formState.storeNeed}
+                  onClick={() => setActiveModal('STORE_NEED')}
+                />
 
-              <StudioSelectorRow
-                label="صوت المعلق والحوار البشري"
-                selectedText={voiceLabel}
-                onClick={() => setActiveModal('VOICE_PROFILE')}
-              />
+                <StudioSelectorRow
+                  label="صوت المعلق العربي"
+                  selectedText={voiceLabel}
+                  onClick={() => setActiveModal('VOICE_PROFILE')}
+                />
+              </div>
 
-              <div>
-                <label className="block text-[13px] text-[#CBD5E1] mb-2">
-                  مدة الفيديو (حتى 60 ثانية)
+              {/* Clean Audio & Ambience Control */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-[13px] font-semibold text-slate-200 flex items-center gap-1.5">
+                    <Volume2 className="w-4 h-4 text-emerald-400" />
+                    <span>نظام الصوت في الفيديو (بدون نغمات مزعجة)</span>
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {AUDIO_MODE_OPTIONS.map((opt) => {
+                    const selected = formState.audioMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onUpdateField('audioMode', opt.id)}
+                        className={`p-3 rounded-xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
+                          selected
+                            ? 'bg-emerald-500/12 border-emerald-500 text-slate-50'
+                            : 'bg-[#070B14] border-slate-800 text-slate-300 hover:border-slate-700'
+                        }`}
+                      >
+                        <div className="mt-0.5 shrink-0">
+                          {opt.id === 'silent' ? (
+                            <VolumeX
+                              className={`w-4 h-4 ${
+                                selected ? 'text-emerald-400' : 'text-slate-500'
+                              }`}
+                            />
+                          ) : (
+                            <AudioLines
+                              className={`w-4 h-4 ${
+                                selected ? 'text-emerald-400' : 'text-slate-500'
+                              }`}
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold leading-snug">{opt.label}</div>
+                          <div className="text-[11px] text-slate-400 mt-0.5 leading-4">
+                            {opt.description}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Duration */}
+              <div className="pt-1">
+                <label className="block text-[13px] text-slate-300 mb-2">
+                  مدة الفيديو التقريبية
                 </label>
-                <div className="flex flex-wrap gap-2">
+                <div className="grid grid-cols-4 gap-2">
                   {DURATION_OPTIONS.map((sec) => {
                     const selected = formState.durationSeconds === sec;
                     return (
@@ -424,10 +462,10 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
                         key={sec}
                         type="button"
                         onClick={() => onUpdateField('durationSeconds', sec)}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold border transition-colors tabular-nums cursor-pointer ${
+                        className={`h-10 rounded-xl text-xs font-bold border transition-colors tabular-nums cursor-pointer ${
                           selected
-                            ? 'bg-[#F59E0B] text-[#070B14] border-[#F59E0B]'
-                            : 'bg-[#070B14] text-[#CBD5E1] border-[rgba(148,163,184,0.2)] hover:border-[#F59E0B]/50'
+                            ? 'bg-amber-500 text-slate-950 border-amber-500'
+                            : 'bg-[#070B14] text-slate-300 border-slate-800 hover:border-amber-500/45'
                         }`}
                       >
                         {sec} ثانية
@@ -438,28 +476,30 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
               </div>
 
               <StudioInput
-                label="تفاصيل أو شروط إضافية يريدها صاحب المتجر"
+                label={
+                  isCollectionTemplate
+                    ? 'لمسة أو عبارة إضافية للرسالة'
+                    : 'تفاصيل أو شروط إضافية'
+                }
+                optional
                 value={formState.extraNotes}
                 onChange={(val) => onUpdateField('extraNotes', val)}
-                placeholder="مثال: التركيز على التوصيل السريع أو عرض نهاية الأسبوع..."
+                placeholder={
+                  isCollectionTemplate
+                    ? 'مثال: إمكانية التحويل البنكي أو الدفع عبر المحافظ الإلكترونية...'
+                    : 'مثال: التوصيل مجاني داخل المدينة أو عرض لفترة محدودة...'
+                }
               />
             </section>
 
-            {/* Validation Error */}
-            {formState.validationError && (
-              <div className="rounded-[14px] bg-[#E11D48]/16 border border-[#E11D48] p-3.5 text-[13px] font-bold text-[#FB7185]">
-                {formState.validationError}
-              </div>
-            )}
-
-            {/* Primary Gradient Generate CTA */}
+            {/* Primary Generate CTA */}
             <button
               type="button"
               disabled={isGenerating}
               onClick={handleGenerateClick}
-              className={`w-full h-[58px] rounded-[18px] font-bold text-sm text-white flex items-center justify-center gap-2.5 shadow-lg transition-all ${
+              className={`w-full h-14 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2.5 shadow-lg transition-all ${
                 isGenerating
-                  ? 'bg-gradient-to-l from-[#334155] to-[#475569] cursor-not-allowed'
+                  ? 'bg-slate-700 cursor-not-allowed'
                   : 'bg-gradient-to-l from-[#E11D48] to-[#F59E0B] hover:brightness-110 cursor-pointer'
               }`}
             >
@@ -471,14 +511,18 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
               ) : (
                 <>
                   <Sparkles className="w-5 h-5" />
-                  <span>إنتاج الفيديو التسويقي الكامل (MP4 / WebM)</span>
+                  <span>
+                    {isCollectionTemplate
+                      ? 'إنتاج فيديو التذكير بالسداد الآن'
+                      : 'إنتاج الفيديو التسويقي الآن'}
+                  </span>
                 </>
               )}
             </button>
           </div>
 
-          {/* Preview Column (5 cols on lg+, sticky) */}
-          <div ref={previewAnchorRef} className="lg:col-span-5 lg:sticky lg:top-4">
+          {/* Preview Column */}
+          <div ref={previewAnchorRef} className="lg:col-span-5 lg:sticky lg:top-20">
             <VideoPreviewPanel
               productionState={productionState}
               actionFeedback={formState.actionFeedback}
@@ -496,7 +540,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
       {/* Option Modals */}
       <OptionListModal
         isOpen={activeModal === 'DISPLAY_MODE'}
-        title="طريقة عرض بيانات المتجر على الفيديو"
+        title="تصميم إطارات المتجر على الفيديو"
         items={STORE_DISPLAY_MODES}
         itemLabel={(m) => m.label}
         isSelected={(m) => m.id === formState.displayModeId}
@@ -514,7 +558,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
 
       <OptionListModal
         isOpen={activeModal === 'STORE_NEED'}
-        title="ما هو الاحتياج الأساسي الذي يريده صاحب المتجر في الفيديو؟"
+        title="الهدف الأساسي للفيديو"
         items={STORE_NEEDS_OPTIONS}
         itemLabel={(item) => item}
         isSelected={(item) => item === formState.storeNeed}
@@ -524,7 +568,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
 
       <OptionListModal
         isOpen={activeModal === 'VOICE_PROFILE'}
-        title="صوت المعلق والحوار البشري"
+        title="صوت المعلق العربي"
         items={VOICE_PROFILES}
         itemLabel={(v) => v.label}
         isSelected={(v) => v.id === formState.voiceId}
@@ -550,6 +594,7 @@ interface StudioInputProps {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  optional?: boolean;
 }
 
 const StudioInput: React.FC<StudioInputProps> = ({
@@ -557,15 +602,19 @@ const StudioInput: React.FC<StudioInputProps> = ({
   value,
   onChange,
   placeholder,
+  optional = false,
 }) => (
   <div className="w-full">
-    <label className="block text-[13px] text-[#CBD5E1] mb-1.5">{label}</label>
+    <label className="flex items-center justify-between text-[13px] text-slate-300 mb-1.5">
+      <span>{label}</span>
+      {optional && <span className="text-[11px] text-slate-500">اختياري</span>}
+    </label>
     <input
       type="text"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full rounded-[14px] bg-[#0F172A] border border-[rgba(148,163,184,0.18)] focus:border-[#F59E0B] focus:outline-none px-3.5 py-3 text-[15px] text-[#F8FAFC] placeholder:text-[#94A3B8]"
+      className="w-full h-11 rounded-xl bg-[#070B14] border border-slate-800 focus:border-amber-500 focus:outline-none px-3.5 text-sm text-slate-50 placeholder:text-slate-500"
     />
   </div>
 );

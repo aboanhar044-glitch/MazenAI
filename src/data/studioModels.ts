@@ -1,17 +1,17 @@
 export enum TemplateCategory {
   ALL = 'ALL',
+  COLLECTION = 'COLLECTION',
   SALES = 'SALES',
   LAUNCH = 'LAUNCH',
   VIRAL = 'VIRAL',
-  COLLECTION = 'COLLECTION',
 }
 
 export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
   [TemplateCategory.ALL]: 'الكل',
+  [TemplateCategory.COLLECTION]: 'التذكير بالسداد',
   [TemplateCategory.SALES]: 'مبيعات وعروض',
   [TemplateCategory.LAUNCH]: 'إطلاق وتميز',
   [TemplateCategory.VIRAL]: 'محتوى سريع وثقة',
-  [TemplateCategory.COLLECTION]: 'تحصيل وسداد المديونية',
 };
 
 export type SceneEnvironmentId =
@@ -40,6 +40,12 @@ export type SceneLightingMood =
   | 'sunset_amber'
   | 'neon_cyber'
   | 'soft_daylight';
+
+export type VideoAudioMode =
+  | 'voice_only'
+  | 'voice_soft_pad'
+  | 'voice_soft_chime'
+  | 'silent';
 
 export interface SceneViewingOption {
   id: SceneEnvironmentId;
@@ -82,6 +88,7 @@ export interface MarketingRequest {
   videoStyle: string;
   storeNeed: string;
   voiceId: string;
+  audioMode: VideoAudioMode;
   durationSeconds: number;
   extraNotes: string;
   selectedTemplate: MarketingTemplate;
@@ -162,6 +169,7 @@ export interface StudioFormState {
   videoStyle: string;
   storeNeed: string;
   voiceId: string;
+  audioMode: VideoAudioMode;
   durationSeconds: number;
   extraNotes: string;
   voiceoverCopy: string;

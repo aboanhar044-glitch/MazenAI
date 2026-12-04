@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  CheckCircle2,
-  Clock,
+  Check,
   Diamond,
   Handshake,
   Mic,
@@ -16,6 +15,7 @@ import {
   Wand2,
   Zap,
 } from 'lucide-react';
+import { StudioHeader, StudioRoute } from '../components/StudioHeader';
 import {
   MarketingTemplate,
   TEMPLATE_CATEGORY_LABELS,
@@ -27,11 +27,11 @@ interface TemplateSelectionScreenProps {
   selectedTemplate: MarketingTemplate;
   onSelectTemplate: (template: MarketingTemplate) => void;
   onContinueToStudio: () => void;
-  onOpenVoiceOverStudio: () => void;
+  onNavigate: (route: StudioRoute) => void;
 }
 
 function renderTemplateIcon(iconKey: string, color: string) {
-  const props = { className: 'w-[22px] h-[22px]', style: { color } };
+  const props = { className: 'w-5 h-5', style: { color } };
   switch (iconKey) {
     case 'rocket':
       return <Rocket {...props} />;
@@ -63,9 +63,17 @@ export const TemplateSelectionScreen: React.FC<TemplateSelectionScreenProps> = (
   selectedTemplate,
   onSelectTemplate,
   onContinueToStudio,
-  onOpenVoiceOverStudio,
+  onNavigate,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<TemplateCategory>(TemplateCategory.ALL);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { [TemplateCategory.ALL]: templates.length };
+    for (const t of templates) {
+      counts[t.category] = (counts[t.category] ?? 0) + 1;
+    }
+    return counts;
+  }, [templates]);
 
   const filteredTemplates = useMemo(() => {
     if (selectedCategory === TemplateCategory.ALL) return templates;
@@ -74,8 +82,14 @@ export const TemplateSelectionScreen: React.FC<TemplateSelectionScreenProps> = (
 
   return (
     <div className="min-h-screen bg-[#070B14] flex flex-col">
-      {/* Hero Header */}
-      <header className="relative border-b border-[rgba(148,163,184,0.18)] bg-[#020617]/90 overflow-hidden">
+      <StudioHeader
+        activeRoute="templates"
+        onNavigate={onNavigate}
+        selectedTemplateTitle={selectedTemplate.title}
+      />
+
+      {/* Editorial Intro Band */}
+      <section className="relative border-b border-slate-800/75 bg-[#090F1D] overflow-hidden">
         <img
           src="/images/img_studio_hero.jpg"
           alt=""
@@ -83,122 +97,134 @@ export const TemplateSelectionScreen: React.FC<TemplateSelectionScreenProps> = (
           onError={(e) => {
             e.currentTarget.style.display = 'none';
           }}
-          className="absolute inset-0 w-full h-full object-cover opacity-22 pointer-events-none"
+          className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none"
         />
-        <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-4">
-          <div className="flex items-center gap-2 mb-1">
-            <Sparkles className="w-5 h-5 text-[#F59E0B] shrink-0" />
-            <h1 className="text-base sm:text-lg font-extrabold text-[#FBBF24]">
-              اختر قالب الحملة التسويقية
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-9 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+          <div className="max-w-2xl space-y-2">
+            <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-400">
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>تصاميم فيديو عمودية 9:16 للمتاجر — جميع الحقول اختيارية</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-50 leading-snug">
+              اختر تصميم الفيديو المناسب لمتجرك
             </h1>
+            <p className="text-sm text-slate-300 leading-6">
+              تشكيلة متجددة من تصاميم التذكير العام بالسداد لعملاء المتجر وتصاميم التسويق والعروض،
+              مع تعليق صوتي نقي واختيار كامل لكل التفاصيل.
+            </p>
           </div>
-          <p className="text-[13px] text-[#CBD5E1] leading-5">
-            يوجّه القالب المختار محرك Gemini لصياغة السيناريو، نوع الخطاف الافتتاحي، وإيقاع
-            المشاهد.
-          </p>
+
+          <button
+            type="button"
+            onClick={onContinueToStudio}
+            className="h-11 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 shrink-0 transition-colors cursor-pointer"
+          >
+            <span>بدء التصميم الآن</span>
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+          </button>
         </div>
-      </header>
+      </section>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-3 pb-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 pb-24">
         {/* Category Filter Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-3">
+        <div className="flex items-center gap-2 overflow-x-auto pb-4 border-b border-slate-800/70 mb-5">
           {Object.values(TemplateCategory).map((category) => {
             const isSelected = selectedCategory === category;
+            const count = categoryCounts[category] ?? 0;
             return (
               <button
                 key={category}
                 type="button"
                 onClick={() => setSelectedCategory(category)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                className={`h-10 px-4 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border transition-colors cursor-pointer inline-flex items-center gap-2 ${
                   isSelected
-                    ? 'bg-[#F59E0B] text-[#070B14] border-[#F59E0B]'
-                    : 'bg-[#0F172A] text-[#CBD5E1] border-[rgba(148,163,184,0.18)] hover:border-[#F59E0B]/50'
+                    ? 'bg-amber-500 text-slate-950 border-amber-500'
+                    : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-amber-500/45 hover:text-white'
                 }`}
               >
-                {TEMPLATE_CATEGORY_LABELS[category]}
+                <span>{TEMPLATE_CATEGORY_LABELS[category]}</span>
+                <span
+                  className={`tabular-nums text-[11px] ${
+                    isSelected ? 'text-slate-900/80' : 'text-slate-500'
+                  }`}
+                >
+                  {count}
+                </span>
               </button>
             );
           })}
         </div>
 
         {/* Templates Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredTemplates.map((template) => {
             const isSelected = selectedTemplate.id === template.id;
+            const isCollection = template.category === TemplateCategory.COLLECTION;
             return (
               <button
                 key={template.id}
                 type="button"
                 onClick={() => onSelectTemplate(template)}
                 style={{
-                  borderColor: isSelected ? template.accentHex : 'rgba(148, 163, 184, 0.18)',
-                  backgroundColor: isSelected
-                    ? `${template.accentHex}1F`
-                    : 'rgba(15, 23, 42, 0.92)',
+                  borderColor: isSelected ? template.accentHex : undefined,
+                  backgroundColor: isSelected ? `${template.accentHex}14` : undefined,
                 }}
-                className={`w-full text-right rounded-[20px] p-4 flex flex-col justify-between gap-2.5 transition-all cursor-pointer ${
-                  isSelected ? 'border-2' : 'border hover:border-[#94A3B8]/40'
+                className={`group w-full text-right rounded-2xl p-5 flex flex-col justify-between gap-4 border transition-all cursor-pointer ${
+                  isSelected
+                    ? 'ring-1 ring-inset'
+                    : 'bg-[#0B1220] border-slate-800/90 hover:border-slate-600/80 hover:bg-[#0F172A]'
                 }`}
               >
-                <div className="w-full space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className="w-[42px] h-[42px] rounded-full flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: `${template.accentHex}2E` }}
+                        className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: `${template.accentHex}22` }}
                       >
                         {renderTemplateIcon(template.iconKey, template.accentHex)}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-bold text-[#F8FAFC] truncate">
+                      <div className="min-w-0">
+                        <h2 className="text-sm sm:text-[15px] font-bold text-slate-50 leading-snug">
                           {template.title}
+                        </h2>
+                        <div className="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5">
+                          <span style={{ color: template.accentHex }} className="font-semibold">
+                            {template.badge}
+                          </span>
+                          <span>·</span>
+                          <span className="tabular-nums">{template.recommendedDuration} ثانية</span>
                         </div>
-                        <span
-                          className="inline-block mt-0.5 px-2 py-0.5 rounded-lg text-[11px] font-semibold"
-                          style={{
-                            backgroundColor: `${template.accentHex}29`,
-                            color: template.accentHex,
-                          }}
-                        >
-                          {template.badge}
-                        </span>
                       </div>
                     </div>
 
-                    {isSelected && (
-                      <CheckCircle2
-                        className="w-6 h-6 shrink-0"
-                        style={{ color: template.accentHex }}
-                      />
-                    )}
-                  </div>
-
-                  <p className="text-[13px] text-[#CBD5E1] leading-5">{template.subtitle}</p>
-
-                  <div className="rounded-xl bg-[#070B14]/85 border border-[rgba(148,163,184,0.18)] p-2.5">
                     <div
-                      className="text-[11px] font-bold mb-0.5"
-                      style={{ color: template.accentHex }}
+                      className={`w-6 h-6 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                        isSelected
+                          ? 'border-transparent text-slate-950'
+                          : 'border-slate-700 text-transparent group-hover:border-slate-500'
+                      }`}
+                      style={isSelected ? { backgroundColor: template.accentHex } : undefined}
                     >
-                      توجيه الذكاء الاصطناعي (Gemini):
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
                     </div>
-                    <p className="text-[11px] text-[#94A3B8] leading-4 line-clamp-3">
-                      {template.promptDirective}
-                    </p>
                   </div>
+
+                  <p className="text-[13px] text-slate-300 leading-6 line-clamp-2">
+                    {template.subtitle}
+                  </p>
                 </div>
 
-                <div className="w-full flex items-center justify-between pt-1">
-                  <div className="flex items-center gap-1 text-[11px] text-[#94A3B8] tabular-nums">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>المدة المقترحة: {template.recommendedDuration} ثانية</span>
-                  </div>
+                <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                  <span className="text-slate-400">
+                    {isCollection ? 'تذكير عام لعملاء المتجر' : 'تسويق وإعلان'}
+                  </span>
                   <span
-                    className="text-[11px] font-bold"
+                    className="font-bold transition-colors"
                     style={{ color: isSelected ? template.accentHex : '#94A3B8' }}
                   >
-                    {isSelected ? 'مختار حالياً' : 'اضغط للاختيار'}
+                    {isSelected ? 'التصميم المختار' : 'اختيار التصميم'}
                   </span>
                 </div>
               </button>
@@ -207,27 +233,22 @@ export const TemplateSelectionScreen: React.FC<TemplateSelectionScreenProps> = (
         </div>
       </main>
 
-      {/* Bottom Sticky Action Bar */}
-      <footer className="sticky bottom-0 z-20 border-t border-[rgba(148,163,184,0.18)] bg-[#070B14]/95 backdrop-blur-sm">
-        <div className="max-w-xl mx-auto px-4 py-3 flex flex-col gap-2">
+      {/* Compact Sticky Bottom Action Bar */}
+      <footer className="fixed bottom-0 inset-x-0 z-20 border-t border-slate-800/90 bg-[#070B14]/95 backdrop-blur-md">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="min-w-0 hidden sm:block">
+            <div className="text-[11px] text-slate-400">التصميم المختار حالياً</div>
+            <div className="text-sm font-bold text-slate-100 truncate">
+              {selectedTemplate.title}
+            </div>
+          </div>
           <button
             type="button"
             onClick={onContinueToStudio}
-            className="w-full h-[52px] rounded-2xl bg-gradient-to-l from-[#E11D48] to-[#F59E0B] hover:brightness-110 text-white font-bold text-sm px-4 flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg"
+            className="w-full sm:w-auto sm:min-w-[260px] h-11 rounded-xl bg-gradient-to-l from-[#E11D48] to-[#F59E0B] hover:brightness-110 text-white font-bold text-sm px-5 flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg"
           >
-            <span className="truncate">
-              المتابعة بهذا القالب: {selectedTemplate.title}
-            </span>
-            <ArrowLeft className="w-5 h-5 shrink-0" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenVoiceOverStudio}
-            className="w-full h-[46px] rounded-[14px] border border-[#38BDF8]/70 text-[#38BDF8] hover:bg-[#38BDF8]/10 font-bold text-sm px-4 flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <Mic className="w-[18px] h-[18px]" />
-            <span>استوديو التعليق الصوتي (WAV)</span>
+            <span className="truncate">المتابعة: {selectedTemplate.title}</span>
+            <ArrowLeft className="w-4 h-4 shrink-0" />
           </button>
         </div>
       </footer>

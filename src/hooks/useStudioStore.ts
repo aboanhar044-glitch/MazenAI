@@ -13,7 +13,6 @@ import {
   ProductImageItem,
   ProductionState,
   StudioFormState,
-  TemplateCategory,
   VoiceOverState,
 } from '../data/studioModels';
 import { generateStandaloneVoiceoverFile } from '../engine/audioSynthesizer';
@@ -37,6 +36,7 @@ const INITIAL_FORM_STATE: StudioFormState = {
   videoStyle: initialTemplate.defaultVideoStyle,
   storeNeed: initialTemplate.defaultStoreNeed,
   voiceId: VOICE_PROFILES[0].id,
+  audioMode: 'voice_only',
   durationSeconds: initialTemplate.recommendedDuration,
   extraNotes: '',
   voiceoverCopy: renderTemplateVoiceoverCopy({
@@ -49,7 +49,7 @@ const INITIAL_FORM_STATE: StudioFormState = {
   }),
   voiceSpeechRate: 1.0,
   voicePitch: 1.0,
-  includeVoiceoverSfx: true,
+  includeVoiceoverSfx: false,
   isAiCopyGenerating: false,
   isSavingAudioToDevice: false,
   audioActionFeedback: null,
@@ -482,24 +482,7 @@ export function useStudioStore() {
     }));
   }, [voiceOverState]);
 
-  const validateForm = (state: StudioFormState): string | null => {
-    const isCollection = state.selectedTemplate.category === TemplateCategory.COLLECTION;
-    if (!state.storeName.trim()) return 'يرجى إدخال اسم المتجر أو الشركة.';
-    if (!state.phone.trim()) return 'يرجى إدخال رقم التواصل أو الواتساب.';
-    if (!state.address.trim()) return 'يرجى إدخال عنوان المتجر أو الفرع.';
-    if (!state.productName.trim()) {
-      return isCollection
-        ? 'يرجى إدخال موضوع المديونية أو اسم الفاتورة/الحساب.'
-        : 'يرجى إدخال اسم أو نوع المنتج.';
-    }
-    if (!state.productDetails.trim()) {
-      return isCollection
-        ? 'يرجى كتابة تفاصيل المبلغ المستحق وطريقة السداد.'
-        : 'يرجى كتابة وصف ومميزات المنتج.';
-    }
-    if (!isCollection && state.images.length === 0) {
-      return 'يرجى اختيار صورة واحدة على الأقل للمنتج.';
-    }
+  const validateForm = (_state: StudioFormState): string | null => {
     return null;
   };
 
@@ -529,6 +512,7 @@ export function useStudioStore() {
       videoStyle: state.videoStyle,
       storeNeed: state.storeNeed,
       voiceId: state.voiceId,
+      audioMode: state.audioMode,
       durationSeconds: state.durationSeconds,
       extraNotes: state.extraNotes.trim(),
       selectedTemplate: state.selectedTemplate,
