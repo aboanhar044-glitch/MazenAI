@@ -18,8 +18,16 @@ let cachedApiKey = '';
 let sharedAiClient: GoogleGenAI | null = null;
 let sharedTtsAiClient: GoogleGenAI | null = null;
 
+function getGeminiApiKey(): string {
+  return process.env.GEMINI_API_KEY?.trim() || '';
+}
+
+function hasGeminiApiKey(): boolean {
+  return Boolean(getGeminiApiKey());
+}
+
 function ensureClients(): { ai: GoogleGenAI; ttsAi: GoogleGenAI } {
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
+  const apiKey = getGeminiApiKey();
   if (!apiKey) {
     throw new Error(
       'مفتاح Gemini API غير مضبوط في إعدادات الخادم (GEMINI_API_KEY). يرجى إضافته من إعدادات متغيرات البيئة.'
@@ -290,6 +298,324 @@ const VALID_LIGHTING_MOODS = new Set([
   'soft_daylight',
 ]);
 
+function pickVariant<T>(items: T[], seed: number, offset = 0): T {
+  const idx = Math.abs(Math.floor(seed) + offset) % items.length;
+  return items[idx];
+}
+
+function composeKeylessScript(params: {
+  storeName: string;
+  phone: string;
+  address: string;
+  productName: string;
+  productDetails: string;
+  videoStyle: string;
+  storeNeed: string;
+  durationSeconds: number;
+  extraNotes: string;
+  templateId: string;
+  templateTitle: string;
+  isCollection: boolean;
+  requestedScenes: string[];
+  variationSeed: number;
+}) {
+  const {
+    storeName,
+    phone,
+    address,
+    productName,
+    productDetails,
+    videoStyle,
+    storeNeed,
+    durationSeconds,
+    extraNotes,
+    templateId,
+    isCollection,
+    requestedScenes,
+    variationSeed,
+  } = params;
+
+  const cleanPhone = phone.trim() || '777123456';
+  const cleanAddress = address.trim() || 'الفرع الرئيسي';
+  const cleanDetails =
+    productDetails.trim() ||
+    (isCollection
+      ? 'الرصيد المتبقي والمستحق سداده في الموعد المحدد'
+      : 'جودة عالية وتجربة استخدام مميزة بضمان موثوق');
+  const noteClause = extraNotes.trim() ? `، مع مراعاة ${extraNotes.trim()}` : '';
+  const sceneCount = Math.min(5, Math.max(3, Math.floor(durationSeconds / 6)));
+
+  let fullVoiceover: string;
+  let captionPool: string[];
+  let badgePool: string[];
+  let defaultScenes: string[];
+
+  if (isCollection) {
+    const openingsByTemplate: Record<string, string[]> = {
+      debt_formal_notice: [
+        `إشعار محاسبي محترم من ${storeName} بخصوص ${productName}.`,
+        `تحية طيبة من إدارة الحسابات في ${storeName}، نحيطكم علماً بتفاصيل ${productName}.`,
+        `رسالة متابعة مالية رسمية من ${storeName} حول تسوية ${productName}.`,
+      ],
+      debt_installment_offer: [
+        `شريكنا العزيز في ${storeName}، نطرح لكم اليوم خياراً ميسراً لإغلاق ${productName}.`,
+        `في ${storeName} نقدر ظروف عملائنا، ولذلك نقدم لكم تسهيلات مرنة لـ ${productName}.`,
+        `فرصة مريحة من ${storeName} لتسوية ${productName} بكل يسر ومرونة.`,
+      ],
+      debt_smart_followup: [
+        `تذكير سريع ولطيف من ${storeName} بخصوص ${productName}.`,
+        `أهلاً بكم من جديد، متابعة ودية مختصرة من ${storeName} حول ${productName}.`,
+        `رسالة خاطفة من ${storeName} لنؤكد معكم تفاصيل ${productName}.`,
+      ],
+      debt_friendly_reminder: [
+        `عميلنا الكريم، نعتز دائماً بثقتكم في ${storeName} ونسعد بخدمتكم.`,
+        `تحية تقدير وامتنان من فريق ${storeName} لشركائنا الكرام.`,
+        `السلام عليكم عميلنا العزيز، يطيب لنا في ${storeName} التواصل معكم بلطف.`,
+      ],
+    };
+
+    const middles = [
+      `نود تذكيركم بأن تفاصيل المستحق تشمل: ${cleanDetails}${noteClause}.`,
+      `نرجو التكرم بمراجعة واستكمال سداد ${cleanDetails}${noteClause} لاستمرار حسابكم بسلاسة.`,
+      `حرصاً على تحديث كشف حسابكم أولاً بأول، نذكّركم بسداد ${cleanDetails}${noteClause}.`,
+      `نأمل المبادرة بتسوية ${cleanDetails}${noteClause} في أقرب وقت يناسبكم.`,
+    ];
+
+    const extendedClause =
+      durationSeconds >= 40
+        ? ` هدفنا دائماً بناء علاقة تعاون مستمرة وتقديم أفضل خدمة عبر ${storeNeed || 'متابعة الحسابات بمرونة واحترافية'}.`
+        : '';
+
+    const closings = [
+      `لإتمام التحويل السريع أو تأكيد السداد، تواصلوا معنا على الرقم ${cleanPhone}، أو تفضلوا بزيارتنا في ${cleanAddress}. شكراً لتعاونكم الدائم.`,
+      `يسعدنا استقبال تأكيد السداد أو أي استفسار عبر الرقم ${cleanPhone}، أو في مقرنا بـ ${cleanAddress}. دمتم بخير وثقة.`,
+      `للتسوية الفورية أو التنسيق المالي، يرجى التواصل على ${cleanPhone} أو مراجعة فرعنا في ${cleanAddress}. مقدّرين حسن تعاونكم.`,
+    ];
+
+    const openings = openingsByTemplate[templateId] ?? openingsByTemplate.debt_friendly_reminder;
+    fullVoiceover = [
+      pickVariant(openings, variationSeed, 0),
+      pickVariant(middles, variationSeed, 1),
+      extendedClause.trim(),
+      pickVariant(closings, variationSeed, 2),
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    captionPool = [
+      `إشعار من ${storeName}`,
+      productName.slice(0, 34),
+      'سداد ميسّر وسريع',
+      `تواصل: ${cleanPhone}`,
+      cleanAddress.slice(0, 32),
+    ];
+    badgePool = ['إشعار مالي', 'تذكير ودي', 'سداد مرن', 'تواصل معنا', 'خدمة العملاء'];
+    defaultScenes = ['executive_desk', 'financial_minimal', 'luxury_marble', 'wooden_lifestyle', 'silk_pedestal'];
+  } else {
+    const openingsByTemplate: Record<string, string[]> = {
+      sale_announcement: [
+        `عرض استثنائي لفترة محدودة من ${storeName} على ${productName}!`,
+        `الفرصة التي ينتظرها الجميع وصلت الآن في ${storeName}: تخفيضات قوية على ${productName}.`,
+        `لا تفوّتوا أقوى عروض ${storeName} اليوم على ${productName}!`,
+      ],
+      flash_viral_reel: [
+        `تبحث عن التميز؟ اكتشف الآن ${productName} من ${storeName}!`,
+        `في ثوانٍ معدودة، شاهد لماذا أصبح ${productName} حديث الجميع في ${storeName}.`,
+        `اختيارك الذكي يبدأ مع ${productName} الحصري لدى ${storeName}.`,
+      ],
+      ugc_customer_review: [
+        `من واقع تجربة حقيقية، ${productName} من ${storeName} يستحق التجربة فعلاً!`,
+        `كثيرون سألوني عن سر الجودة، واليوم أشارككم تجربتي مع ${productName} من ${storeName}.`,
+        `بعد تجربة ${productName} من ${storeName}، الفرق واضح من أول استخدام.`,
+      ],
+      problem_solution: [
+        `هل سئمت من الخيارات التقليدية؟ الحل العملي بين يديك مع ${productName} من ${storeName}.`,
+        `ودّع الحيرة واختر الأداء الموثوق مع ${productName} المتوفر الآن في ${storeName}.`,
+        `كل ما تحتاجه لنتيجة مضمونة يجمعه لك ${productName} من ${storeName}.`,
+      ],
+      luxury_brand: [
+        `فخامة التفاصيل وروعة الاختيار تجتمع في ${productName} من ${storeName}.`,
+        `لأصحاب الذوق الرفيع، يقدم لكم ${storeName} إصدار ${productName} المميز.`,
+        `ارتقِ بتجربتك اليومية مع ${productName} بتوقيع ${storeName}.`,
+      ],
+      fast_delivery_service: [
+        `اطلب ${productName} الآن من ${storeName} واستلمه بسرعة وأمان حتى بابك!`,
+        `في ${storeName} راحتك أولاً: خدمة توصيل سريعة ومضمونة لـ ${productName}.`,
+        `بضغطة زر يصلك ${productName} من ${storeName} بأعلى جودة وأسرع وقت.`,
+      ],
+      seasonal_event: [
+        `احتفل بالموسم بأجمل إطلالة واقتنِ ${productName} من ${storeName}!`,
+        `بهجة الموسم تكتمل مع باقة عروض ${storeName} الخاصة على ${productName}.`,
+        `هدية مثالية وتجربة لا تُنسى مع ${productName} من ${storeName}.`,
+      ],
+      product_launch: [
+        `وصل حديثاً وبإصدار مميز: ${productName} متوفر الآن لدى ${storeName}!`,
+        `نكشف لكم اليوم عن أحدث إضافات ${storeName}: ${productName} بتصميم وأداء متطور.`,
+        `بكل فخر يقدم لكم ${storeName} منتج ${productName} الجديد كلياً.`,
+      ],
+    };
+
+    const middles = [
+      `يتميز بـ ${cleanDetails}${noteClause}، ومُصمّم بعناية بأسلوب ${videoStyle || 'احترافي متكامل'}.`,
+      `استمتع بمزايا استثنائية تشمل ${cleanDetails}${noteClause}، لتحقيق أفضل قيمة مقابل السعر.`,
+      `تم تجهيزه ليلبي احتياجك بدقة عبر ${cleanDetails}${noteClause} مع موثوقية عالية.`,
+    ];
+
+    const extendedClause =
+      durationSeconds >= 40
+        ? ` نحرص في ${storeName} على تقديم تجربة تسوق متكاملة تلبي تطلعاتكم وتمنحكم راحة البال في كل طلب.`
+        : '';
+
+    const closings = [
+      `اطلب الآن أو استفسر عبر الرقم ${cleanPhone}، أو شرفنا بزيارتك في ${cleanAddress}.`,
+      `الكمية محدودة، احجز طلبك فوراً على ${cleanPhone} أو من فرعنا في ${cleanAddress}.`,
+      `تواصل معنا الآن على ${cleanPhone}، واكتشف المزيد في ${storeName} – ${cleanAddress}.`,
+    ];
+
+    const openings = openingsByTemplate[templateId] ?? openingsByTemplate.product_launch;
+    fullVoiceover = [
+      pickVariant(openings, variationSeed, 0),
+      pickVariant(middles, variationSeed, 1),
+      extendedClause.trim(),
+      pickVariant(closings, variationSeed, 2),
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    captionPool = [
+      `${productName.slice(0, 30)} من ${storeName}`,
+      cleanDetails.split(/[،.]/)[0]?.trim().slice(0, 34) || 'جودة ومواصفات عالية',
+      'عرض مميز ومضمون',
+      `اطلب الآن: ${cleanPhone}`,
+      cleanAddress.slice(0, 32),
+    ];
+    badgePool = ['حصرياً', 'الأكثر طلباً', 'جودة عالية', 'اطلب الآن', storeName.slice(0, 14)];
+    defaultScenes = ['luxury_marble', 'wooden_lifestyle', 'silk_pedestal', 'nature_sunlight', 'neon_tech'];
+  }
+
+  const scenePool = requestedScenes.length > 0 ? requestedScenes : defaultScenes;
+  const angles = Array.from(VALID_CAMERA_ANGLES);
+  const moods = Array.from(VALID_LIGHTING_MOODS);
+
+  const scenes = Array.from({ length: sceneCount }, (_, idx) => ({
+    caption: captionPool[idx % captionPool.length] || productName,
+    subBadge: badgePool[idx % badgePool.length] || storeName,
+    aiMotionPrompt: `Cinematic 9:16 vertical showcase of ${productName} for ${storeName}`,
+    sceneType: scenePool[(idx + Math.abs(variationSeed)) % scenePool.length],
+    cameraAngle: angles[(idx + Math.abs(variationSeed)) % angles.length],
+    lightingMood: moods[(idx + Math.abs(variationSeed)) % moods.length],
+  }));
+
+  return { fullVoiceover, scenes };
+}
+
+function sanitizeTextForTts(input: string): string {
+  return input
+    .replace(/[*#_~`>|]/g, ' ')
+    .replace(/[\u{1F300}-\u{1FAFF}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function splitTextForTts(text: string, maxLen = 165): string[] {
+  const clean = sanitizeTextForTts(text);
+  if (!clean) return [];
+  if (clean.length <= maxLen) return [clean];
+
+  const sentences = clean
+    .split(/(?<=[.،؟!\n])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const chunks: string[] = [];
+  let current = '';
+
+  const pushCurrent = () => {
+    if (current.trim()) {
+      chunks.push(current.trim());
+      current = '';
+    }
+  };
+
+  for (const sentence of sentences) {
+    if (sentence.length > maxLen) {
+      pushCurrent();
+      const words = sentence.split(/\s+/);
+      for (const word of words) {
+        if (!word) continue;
+        if (word.length > maxLen) {
+          pushCurrent();
+          for (let i = 0; i < word.length; i += maxLen) {
+            chunks.push(word.slice(i, i + maxLen));
+          }
+          continue;
+        }
+        if ((current ? `${current} ${word}` : word).length > maxLen) {
+          pushCurrent();
+          current = word;
+        } else {
+          current = current ? `${current} ${word}` : word;
+        }
+      }
+      pushCurrent();
+      continue;
+    }
+
+    const candidate = current ? `${current} ${sentence}` : sentence;
+    if (candidate.length > maxLen) {
+      pushCurrent();
+      current = sentence;
+    } else {
+      current = candidate;
+    }
+  }
+  pushCurrent();
+
+  return chunks;
+}
+
+async function synthesizeFreeArabicTts(text: string): Promise<{
+  audioBase64: string;
+  audioSegments: string[];
+  mimeType: string;
+}> {
+  const chunks = splitTextForTts(text, 165);
+  if (chunks.length === 0) {
+    throw new Error('النص المطلوب تحويله إلى صوت فارغ.');
+  }
+
+  const segments: string[] = [];
+  for (const chunk of chunks) {
+    const audioBuf = await withRetry(async () => {
+      const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(
+        chunk
+      )}&tl=ar&client=tw-ob`;
+      const resp = await fetch(url, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+          Referer: 'https://translate.google.com/',
+        },
+      });
+      if (!resp.ok) {
+        throw new Error(`Free TTS HTTP ${resp.status}`);
+      }
+      const arr = await resp.arrayBuffer();
+      if (arr.byteLength === 0) {
+        throw new Error('Empty audio segment returned from free TTS');
+      }
+      return Buffer.from(arr).toString('base64');
+    }, 2);
+    segments.push(audioBuf);
+  }
+
+  return {
+    audioBase64: segments[0],
+    audioSegments: segments,
+    mimeType: 'audio/mpeg',
+  };
+}
+
 export const app = express();
 
 app.use((req: Request, _res: Response, next: NextFunction) => {
@@ -327,9 +653,9 @@ app.post('/api/ai/analyze-images', async (req: Request, res: Response) => {
           .filter((x): x is { mimeType: string; data: string } => x !== null)
       : [];
 
-    if (safeImages.length === 0) {
+    if (safeImages.length === 0 || !hasGeminiApiKey()) {
       res.json({
-        visualContext: `Product: ${productName ?? ''}. Template: ${template?.title ?? ''}. Scene idea: ${extraNotes ?? ''}`.trim(),
+        visualContext: `Product: ${productName ?? ''}. Template: ${template?.title ?? ''}. Images: ${safeImages.length}. Scene idea: ${extraNotes ?? ''}`.trim(),
       });
       return;
     }
@@ -450,6 +776,27 @@ app.post('/api/ai/generate-script', async (req: Request, res: Response) => {
       `4. لكل مشهد، اختر scene_type من القائمة المسموحة فقط (${allowedSceneList}) بحيث تتنوع المشاهد وتتناسب مع المقطع الموازي من التعليق الصوتي، واختر camera_angle من (hero_center, angle_left, angle_right, macro_zoom, floating_showcase, pedestal_rise) و lighting_mood من (warm_gold, cool_studio, sunset_amber, neon_cyber, soft_daylight).`,
       `5. اضبط طول full_voiceover ليتناسب بشكل طبيعي مع مدة ${duration} ثانية بدون رموز تنسيق أو نجوم.`,
     ].join('\n');
+
+    if (!hasGeminiApiKey()) {
+      const keylessResult = composeKeylessScript({
+        storeName: request.storeName.trim(),
+        phone: (request.phone ?? '').trim(),
+        address: (request.address ?? '').trim(),
+        productName: request.productName.trim(),
+        productDetails: (request.productDetails ?? '').trim(),
+        videoStyle: (request.videoStyle ?? '').trim(),
+        storeNeed: (request.storeNeed ?? '').trim(),
+        durationSeconds: duration,
+        extraNotes: request.extraNotes ?? '',
+        templateId: template.id ?? '',
+        templateTitle: template.title ?? '',
+        isCollection,
+        requestedScenes,
+        variationSeed: seedVal,
+      });
+      res.json(keylessResult);
+      return;
+    }
 
     const { ai } = ensureClients();
     const response = await generateTextWithFallback(ai, {
@@ -669,6 +1016,27 @@ app.post('/api/ai/voiceover-copy', async (req: Request, res: Response) => {
       'أعد النص المنطوق فقط باللغة العربية الواضحة والسلسة مع علامات الترقيم المناسبة للإلقاء الصوتي، وتجنب التكرار الحرفي لصياغات القوالب الجاهزة.',
     ].join('\n');
 
+    if (!hasGeminiApiKey()) {
+      const keylessResult = composeKeylessScript({
+        storeName: safeStore,
+        phone: safePhone,
+        address: safeAddress,
+        productName: safeProduct,
+        productDetails: safeDetails,
+        videoStyle: '',
+        storeNeed: '',
+        durationSeconds: duration,
+        extraNotes: '',
+        templateId: template.id ?? '',
+        templateTitle: template.title,
+        isCollection,
+        requestedScenes: [],
+        variationSeed: seedVal,
+      });
+      res.json({ copy: keylessResult.fullVoiceover });
+      return;
+    }
+
     const { ai } = ensureClients();
     const response = await generateTextWithFallback(ai, {
       contents: prompt,
@@ -698,6 +1066,12 @@ app.post('/api/ai/tts', async (req: Request, res: Response) => {
     const cleanText = text?.trim();
     if (!cleanText) {
       res.status(400).json({ error: 'النص المطلوب تحويله إلى صوت فارغ.' });
+      return;
+    }
+
+    if (!hasGeminiApiKey()) {
+      const freeAudio = await synthesizeFreeArabicTts(cleanText);
+      res.json(freeAudio);
       return;
     }
 

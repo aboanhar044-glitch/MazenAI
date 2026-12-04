@@ -262,27 +262,70 @@ export async function synthesizeVoiceover(params: {
     signal: params.signal,
   });
 
-  const audioBytes = base64ToArrayBuffer(ttsResult.audioBase64);
+  const segments =
+    Array.isArray(ttsResult.audioSegments) && ttsResult.audioSegments.length > 0
+      ? ttsResult.audioSegments
+      : [ttsResult.audioBase64];
+
   let channelData: Float32Array;
   let sourceSampleRate: number;
 
-  const directDecoded = tryDecodeWavOrPcm(audioBytes, ttsResult.mimeType);
-  if (directDecoded && directDecoded.samples.length > 0) {
-    channelData = directDecoded.samples;
-    sourceSampleRate = directDecoded.sampleRate;
+  if (segments.length === 1) {
+    const audioBytes = base64ToArrayBuffer(segments[0]);
+    const directDecoded = tryDecodeWavOrPcm(audioBytes, ttsResult.mimeType);
+    if (directDecoded && directDecoded.samples.length > 0) {
+      channelData = directDecoded.samples;
+      sourceSampleRate = directDecoded.sampleRate;
+    } else {
+      const decodeCtx = new AudioContext();
+      try {
+        const decoded = await decodeCtx.decodeAudioData(audioBytes);
+        channelData = decoded.getChannelData(0);
+        sourceSampleRate = decoded.sampleRate;
+      } finally {
+        await decodeCtx.close().catch(() => {});
+      }
+    }
   } else {
     const decodeCtx = new AudioContext();
     try {
-      const decoded = await decodeCtx.decodeAudioData(audioBytes);
-      channelData = decoded.getChannelData(0);
-      sourceSampleRate = decoded.sampleRate;
+      const decodedChunks: Float32Array[] = [];
+      let detectedRate = 24000;
+      for (const segB64 of segments) {
+        const segBytes = base64ToArrayBuffer(segB64);
+        const direct = tryDecodeWavOrPcm(segBytes, ttsResult.mimeType);
+        if (direct && direct.samples.length > 0) {
+          decodedChunks.push(direct.samples);
+          detectedRate = direct.sampleRate;
+        } else {
+          const decoded = await decodeCtx.decodeAudioData(segBytes);
+          detectedRate = decoded.sampleRate;
+          decodedChunks.push(new Float32Array(decoded.getChannelData(0)));
+        }
+      }
+      const gapSamples = Math.floor(detectedRate * 0.085);
+      const totalLen =
+        decodedChunks.reduce((acc, c) => acc + c.length, 0) +
+        Math.max(0, decodedChunks.length - 1) * gapSamples;
+      const merged = new Float32Array(totalLen);
+      let cursor = 0;
+      for (let i = 0; i < decodedChunks.length; i++) {
+        merged.set(decodedChunks[i], cursor);
+        cursor += decodedChunks[i].length;
+        if (i < decodedChunks.length - 1) {
+          cursor += gapSamples;
+        }
+      }
+      channelData = merged;
+      sourceSampleRate = detectedRate;
     } finally {
       await decodeCtx.close().catch(() => {});
     }
   }
 
-  // Apply subtle pitch & speed adjustment through resampling factor when requested
-  const pitchShift = Math.max(0.85, Math.min(1.2, params.pitchMultiplier ?? 1.0));
+  // Apply subtle speaker pitch & speed adjustment through resampling factor
+  const profilePitchMod = 1 + (profile.pitch - 1) * 0.4;
+  const pitchShift = Math.max(0.85, Math.min(1.2, (params.pitchMultiplier ?? 1.0) * profilePitchMod));
   const combinedRate = Math.max(0.72, Math.min(1.4, finalRate * (1 + (pitchShift - 1) * 0.25)));
   const resampled = resampleFloat32(channelData, sourceSampleRate, TARGET_SAMPLE_RATE, combinedRate);
   const mastered = masterVoicePcm(resampled);

@@ -158,8 +158,8 @@ export async function synthesizeTtsAudio(params: {
   voiceId: string;
   templateId: string;
   signal?: AbortSignal;
-}): Promise<{ audioBase64: string; mimeType: string }> {
-  return postJson<{ audioBase64: string; mimeType: string }>(
+}): Promise<{ audioBase64: string; audioSegments?: string[]; mimeType: string }> {
+  return postJson<{ audioBase64: string; audioSegments?: string[]; mimeType: string }>(
     '/api/ai/tts',
     {
       text: params.text,
