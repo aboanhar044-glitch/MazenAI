@@ -1,6 +1,19 @@
+import {
+  SceneCameraAngle,
+  SceneEnvironmentId,
+  SceneLightingMood,
+} from '../data/studioModels';
+import { extractProductCutoutFromElement } from './productCutoutEngine';
+import {
+  renderBrandStageCard,
+  renderCutoutProductOnStage,
+  renderRealisticSceneBackground,
+} from './sceneBackgroundRenderer';
+
 export interface PreparedSceneVisuals {
   background: HTMLCanvasElement;
   foreground: HTMLCanvasElement | null;
+  productCutout: HTMLCanvasElement | null;
 }
 
 function drawRoundedRectPath(
@@ -11,7 +24,7 @@ function drawRoundedRectPath(
   h: number,
   r: number
 ) {
-  const radius = Math.min(r, w / 2, h / 2);
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
   ctx.beginPath();
   ctx.moveTo(x + radius, y);
   ctx.arcTo(x + w, y, x + w, y + h, radius);
@@ -73,7 +86,9 @@ function wrapAndDrawCenteredText(
 export function prepareSceneVisuals(
   source: HTMLImageElement | null,
   width: number,
-  height: number
+  height: number,
+  cutoutEnabled = true,
+  cutoutSensitivity = 0.5
 ): PreparedSceneVisuals {
   const bgCanvas = document.createElement('canvas');
   bgCanvas.width = width;
@@ -87,11 +102,20 @@ export function prepareSceneVisuals(
     grad.addColorStop(1, '#0A0F1C');
     bgCtx.fillStyle = grad;
     bgCtx.fillRect(0, 0, width, height);
-    return { background: bgCanvas, foreground: null };
+    return { background: bgCanvas, foreground: null, productCutout: null };
   }
 
   const srcW = source.naturalWidth || source.width;
   const srcH = source.naturalHeight || source.height;
+  if (!srcW || !srcH) {
+    const grad = bgCtx.createLinearGradient(0, 0, width, height);
+    grad.addColorStop(0, '#0E1422');
+    grad.addColorStop(0.5, '#17253B');
+    grad.addColorStop(1, '#0A0F1C');
+    bgCtx.fillStyle = grad;
+    bgCtx.fillRect(0, 0, width, height);
+    return { background: bgCanvas, foreground: null, productCutout: null };
+  }
   const bgRatio = Math.max(width / srcW, height / srcH);
   const scaledW = Math.max(width, Math.round(srcW * bgRatio));
   const scaledH = Math.max(height, Math.round(srcH * bgRatio));
@@ -118,7 +142,11 @@ export function prepareSceneVisuals(
   const fgCtx = fgCanvas.getContext('2d')!;
   fgCtx.drawImage(source, 0, 0, fgW, fgH);
 
-  return { background: bgCanvas, foreground: fgCanvas };
+  const productCutout = cutoutEnabled
+    ? extractProductCutoutFromElement(source, cutoutSensitivity, 760)
+    : null;
+
+  return { background: bgCanvas, foreground: fgCanvas, productCutout };
 }
 
 export function buildStaticOverlay(params: {
@@ -136,7 +164,7 @@ export function buildStaticOverlay(params: {
   overlay.width = width;
   overlay.height = height;
   const ctx = overlay.getContext('2d')!;
-  const mode = ((layoutMode % 6) + 6) % 6;
+  const mode = ((layoutMode % 10) + 10) % 10;
 
   // Top atmospheric vignette
   const topGrad = ctx.createLinearGradient(0, 0, 0, height * 0.22);
@@ -152,31 +180,61 @@ export function buildStaticOverlay(params: {
   ctx.fillStyle = botGrad;
   ctx.fillRect(0, height * 0.66, width, height * 0.34);
 
-  const accentColors = ['#F59E0B', '#FB7185', '#FBBF24', '#38BDF8', '#34D399', '#F43F5E'];
+  const accentColors = [
+    '#F59E0B',
+    '#FB7185',
+    '#FBBF24',
+    '#38BDF8',
+    '#34D399',
+    '#F43F5E',
+    '#2DD4BF',
+    '#EAB308',
+    '#A78BFA',
+    '#FBBF24',
+  ];
   const accentColor = accentColors[mode];
 
+  // Design 9: VIP Royal Double Outer Frame
+  if (mode === 9) {
+    ctx.save();
+    drawRoundedRectPath(ctx, 18, 18, width - 36, height - 36, 32);
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.38)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Store Header
-  const topBoxX = 44;
+  const topBoxX = mode === 8 ? 28 : 44;
   const topBoxY = height * 0.042;
-  const topBoxW = width - 88;
+  const topBoxW = mode === 8 ? width - 56 : width - 88;
   const topBoxH = height * 0.07;
-  const headerRadius = mode === 2 ? 18 : 36;
+  const headerRadius = mode === 2 || mode === 7 ? 16 : mode === 6 ? 24 : 36;
 
   ctx.fillStyle =
-    mode === 0 || mode === 3
-      ? 'rgba(15, 23, 42, 0.78)'
-      : mode === 5
-        ? 'rgba(10, 14, 24, 0.90)'
-        : 'rgba(17, 24, 39, 0.73)';
+    mode === 6
+      ? 'rgba(255, 255, 255, 0.12)'
+      : mode === 7 || mode === 9
+        ? 'rgba(10, 14, 24, 0.92)'
+        : mode === 0 || mode === 3
+          ? 'rgba(15, 23, 42, 0.78)'
+          : mode === 5
+            ? 'rgba(10, 14, 24, 0.90)'
+            : 'rgba(17, 24, 39, 0.73)';
   drawRoundedRectPath(ctx, topBoxX, topBoxY, topBoxW, topBoxH, headerRadius);
   ctx.fill();
 
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = mode === 0 || mode === 3 ? 3.2 : 2;
+  ctx.strokeStyle = mode === 6 ? 'rgba(255, 255, 255, 0.38)' : accentColor;
+  ctx.lineWidth = mode === 0 || mode === 3 || mode === 9 ? 3.2 : 2;
   ctx.stroke();
 
+  if (mode === 8) {
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(topBoxX + topBoxW - 14, topBoxY + 14, 6, topBoxH - 28);
+  }
+
   ctx.font = 'bold 30px Cairo, sans-serif';
-  ctx.fillStyle = mode === 5 ? '#FFFFFF' : '#FFD859';
+  ctx.fillStyle = mode === 5 || mode === 6 ? '#FFFFFF' : '#FFD859';
   wrapAndDrawCenteredText(ctx, storeName, width - 120, width / 2, topBoxY + topBoxH / 2, 34, 2);
 
   // Badge Pill
@@ -188,18 +246,18 @@ export function buildStaticOverlay(params: {
     const badgeX = (width - badgeW) / 2;
     const badgeY = topBoxY + topBoxH + 12;
 
-    drawRoundedRectPath(ctx, badgeX, badgeY, badgeW, badgeH, 21);
-    if (mode === 1 || mode === 3 || mode === 5) {
+    drawRoundedRectPath(ctx, badgeX, badgeY, badgeW, badgeH, mode === 7 ? 10 : 21);
+    if (mode === 1 || mode === 3 || mode === 5 || mode === 7) {
       ctx.fillStyle = accentColor;
       ctx.fill();
       ctx.fillStyle = '#070B14';
     } else {
-      ctx.fillStyle = 'rgba(17, 24, 39, 0.85)';
+      ctx.fillStyle = mode === 6 ? 'rgba(255,255,255,0.14)' : 'rgba(17, 24, 39, 0.85)';
       ctx.fill();
       ctx.strokeStyle = accentColor;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = accentColor;
+      ctx.fillStyle = mode === 6 ? '#FFFFFF' : accentColor;
     }
     wrapAndDrawCenteredText(
       ctx,
@@ -223,9 +281,15 @@ export function buildStaticOverlay(params: {
   ctx.restore();
 
   // Contact Footer
-  const footerBg = 'rgba(15, 23, 42, 0.83)';
-  if (mode === 2 || mode === 4) {
-    const radius = mode === 2 ? 18 : 28;
+  const footerBg =
+    mode === 6
+      ? 'rgba(255, 255, 255, 0.13)'
+      : mode === 7 || mode === 9
+        ? 'rgba(7, 11, 20, 0.92)'
+        : 'rgba(15, 23, 42, 0.83)';
+
+  if (mode === 2 || mode === 4 || mode === 8) {
+    const radius = mode === 2 || mode === 8 ? 16 : 28;
     const cardW = width - 96;
 
     const phoneY = height * 0.818;
@@ -238,7 +302,7 @@ export function buildStaticOverlay(params: {
     ctx.stroke();
 
     ctx.font = 'bold 22px Cairo, sans-serif';
-    ctx.fillStyle = '#E2E8F0';
+    ctx.fillStyle = mode === 8 ? accentColor : '#E2E8F0';
     wrapAndDrawCenteredText(ctx, `📞 ${phone}`, width - 120, width / 2, phoneY + phoneH / 2, 26, 1);
 
     const addrY = height * 0.887;
@@ -249,9 +313,10 @@ export function buildStaticOverlay(params: {
     ctx.strokeStyle = accentColor;
     ctx.stroke();
 
+    ctx.fillStyle = '#E2E8F0';
     wrapAndDrawCenteredText(ctx, `📍 ${address}`, width - 120, width / 2, addrY + addrH / 2, 26, 2);
   } else {
-    const radius = mode === 5 ? 20 : 28;
+    const radius = mode === 5 || mode === 7 ? 18 : 28;
     const cardX = 42;
     const cardY = height * 0.822;
     const cardW = width - 84;
@@ -260,12 +325,12 @@ export function buildStaticOverlay(params: {
     drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, radius);
     ctx.fillStyle = footerBg;
     ctx.fill();
-    ctx.strokeStyle = accentColor;
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = mode === 6 ? 'rgba(255, 255, 255, 0.35)' : accentColor;
+    ctx.lineWidth = mode === 9 ? 3 : 2.2;
     ctx.stroke();
 
     ctx.font = 'bold 25px Cairo, sans-serif';
-    ctx.fillStyle = accentColor;
+    ctx.fillStyle = mode === 6 ? '#FFFFFF' : accentColor;
     wrapAndDrawCenteredText(ctx, `📞 ${phone}`, width - 110, width / 2, cardY + cardH * 0.34, 28, 1);
 
     ctx.font = 'bold 22px Cairo, sans-serif';
@@ -285,8 +350,30 @@ export function renderFrame(params: {
   tLocal: number;
   sceneDuration: number;
   layoutMode: number;
+  sceneType?: SceneEnvironmentId;
+  cameraAngle?: SceneCameraAngle;
+  lightingMood?: SceneLightingMood;
+  brandCardFallback?: {
+    storeName: string;
+    subjectTitle: string;
+    badgeText: string;
+    accentHex: string;
+  };
 }) {
-  const { ctx, visuals, overlay, width, height, tLocal, sceneDuration, layoutMode } = params;
+  const {
+    ctx,
+    visuals,
+    overlay,
+    width,
+    height,
+    tLocal,
+    sceneDuration,
+    layoutMode,
+    sceneType = 'luxury_marble',
+    cameraAngle = 'hero_center',
+    lightingMood = 'warm_gold',
+    brandCardFallback,
+  } = params;
   const progress = Math.max(0, Math.min(1, tLocal / Math.max(0.1, sceneDuration)));
   const smoothEase = progress * progress * (3 - 2 * progress);
   const motionType = ((layoutMode % 4) + 4) % 4;
@@ -314,49 +401,93 @@ export function renderFrame(params: {
     panY = 8 * (smoothEase - 0.5);
   }
 
-  const bw = width * zoomBg;
-  const bh = height * zoomBg;
-  const bx = -Math.max(0, Math.min(bw - width, (bw - width) / 2 + panX));
-  const by = -Math.max(0, Math.min(bh - height, (bh - height) / 2 + panY));
-
   ctx.fillStyle = '#070B14';
   ctx.fillRect(0, 0, width, height);
 
   ctx.save();
   ctx.globalAlpha = fadeAlpha;
-  ctx.drawImage(visuals.background, bx, by, bw, bh);
 
-  const fg = visuals.foreground;
-  if (fg) {
-    const fgScale = 0.97 + 0.045 * smoothEase;
-    const fw = fg.width * fgScale;
-    const fh = fg.height * fgScale;
-    const fx = Math.max(24, Math.min(width - fw - 24, (width - fw) / 2 + panX * 0.35));
-    const minFy = height * 0.155;
-    const maxFy = Math.max(minFy, height * 0.675 - fh);
-    const fy = Math.max(minFy, Math.min(maxFy, height / 2 - height * 0.035 - fh / 2 + panY * 0.35));
+  if (visuals.productCutout || (!visuals.foreground && brandCardFallback)) {
+    const { surfaceY, glossyReflection } = renderRealisticSceneBackground({
+      ctx,
+      width,
+      height,
+      sceneType,
+      lightingMood,
+      progress,
+      panX,
+      panY,
+      fallbackBackdrop: visuals.background,
+    });
 
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
-    ctx.shadowBlur = 26;
-    ctx.shadowOffsetY = 12;
-    drawRoundedRectPath(ctx, fx, fy, fw, fh, 28);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    ctx.fill();
-    ctx.restore();
+    if (visuals.productCutout) {
+      renderCutoutProductOnStage({
+        ctx,
+        productCanvas: visuals.productCutout,
+        width,
+        height,
+        surfaceY,
+        glossyReflection,
+        smoothEase,
+        progress,
+        panX,
+        cameraAngle,
+      });
+    } else if (brandCardFallback) {
+      renderBrandStageCard({
+        ctx,
+        width,
+        height,
+        surfaceY,
+        smoothEase,
+        progress,
+        panX,
+        storeName: brandCardFallback.storeName,
+        subjectTitle: brandCardFallback.subjectTitle,
+        badgeText: brandCardFallback.badgeText,
+        accentHex: brandCardFallback.accentHex,
+      });
+    }
+  } else {
+    const bw = width * zoomBg;
+    const bh = height * zoomBg;
+    const bx = -Math.max(0, Math.min(bw - width, (bw - width) / 2 + panX));
+    const by = -Math.max(0, Math.min(bh - height, (bh - height) / 2 + panY));
 
-    ctx.save();
-    drawRoundedRectPath(ctx, fx, fy, fw, fh, 28);
-    ctx.clip();
-    ctx.drawImage(fg, fx, fy, fw, fh);
-    ctx.restore();
+    ctx.drawImage(visuals.background, bx, by, bw, bh);
 
-    ctx.save();
-    drawRoundedRectPath(ctx, fx, fy, fw, fh, 28);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.37)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
+    const fg = visuals.foreground;
+    if (fg) {
+      const fgScale = 0.97 + 0.045 * smoothEase;
+      const fw = fg.width * fgScale;
+      const fh = fg.height * fgScale;
+      const fx = Math.max(24, Math.min(width - fw - 24, (width - fw) / 2 + panX * 0.35));
+      const minFy = height * 0.155;
+      const maxFy = Math.max(minFy, height * 0.675 - fh);
+      const fy = Math.max(minFy, Math.min(maxFy, height / 2 - height * 0.035 - fh / 2 + panY * 0.35));
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
+      ctx.shadowBlur = 26;
+      ctx.shadowOffsetY = 12;
+      drawRoundedRectPath(ctx, fx, fy, fw, fh, 28);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      drawRoundedRectPath(ctx, fx, fy, fw, fh, 28);
+      ctx.clip();
+      ctx.drawImage(fg, fx, fy, fw, fh);
+      ctx.restore();
+
+      ctx.save();
+      drawRoundedRectPath(ctx, fx, fy, fw, fh, 28);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.37)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
   ctx.restore();
 

@@ -4,12 +4,15 @@ import {
   CheckCircle2,
   Clock,
   Diamond,
+  Handshake,
   Mic,
   PartyPopper,
+  Receipt,
   Rocket,
   Sparkles,
   Tag,
   Truck,
+  Wallet,
   Wand2,
   Zap,
 } from 'lucide-react';
@@ -44,6 +47,12 @@ function renderTemplateIcon(iconKey: string, color: string) {
       return <Truck {...props} />;
     case 'celebration':
       return <PartyPopper {...props} />;
+    case 'handshake':
+      return <Handshake {...props} />;
+    case 'receipt':
+      return <Receipt {...props} />;
+    case 'wallet':
+      return <Wallet {...props} />;
     default:
       return <Wand2 {...props} />;
   }

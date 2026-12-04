@@ -18,7 +18,9 @@ export interface VoiceoverFileResult {
 }
 
 function base64ToArrayBuffer(base64: string): ArrayBuffer {
-  const binary = atob(base64);
+  const normalized = base64.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
+  const binary = atob(padded);
   const len = binary.length;
   const bytes = new Uint8Array(len);
   for (let i = 0; i < len; i++) {
@@ -27,12 +29,84 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
+function tryDecodeWavOrPcm(
+  buffer: ArrayBuffer,
+  mimeType: string
+): { samples: Float32Array; sampleRate: number } | null {
+  const view = new DataView(buffer);
+  const readTag = (offset: number) =>
+    String.fromCharCode(
+      view.getUint8(offset),
+      view.getUint8(offset + 1),
+      view.getUint8(offset + 2),
+      view.getUint8(offset + 3)
+    );
+
+  // Check for standard RIFF/WAVE PCM container
+  if (buffer.byteLength >= 44 && readTag(0) === 'RIFF' && readTag(8) === 'WAVE') {
+    let offset = 12;
+    let audioFormat = 1;
+    let numChannels = 1;
+    let sampleRate = 24000;
+    let bitsPerSample = 16;
+    let dataOffset = -1;
+    let dataSize = 0;
+
+    while (offset + 8 <= buffer.byteLength) {
+      const chunkId = readTag(offset);
+      const chunkSize = view.getUint32(offset + 4, true);
+      const payloadStart = offset + 8;
+      if (chunkId === 'fmt ' && payloadStart + 16 <= buffer.byteLength) {
+        audioFormat = view.getUint16(payloadStart, true);
+        numChannels = Math.max(1, view.getUint16(payloadStart + 2, true));
+        sampleRate = view.getUint32(payloadStart + 4, true) || 24000;
+        bitsPerSample = view.getUint16(payloadStart + 14, true);
+      } else if (chunkId === 'data') {
+        dataOffset = payloadStart;
+        dataSize = Math.min(chunkSize, Math.max(0, buffer.byteLength - payloadStart));
+        break;
+      }
+      offset = payloadStart + chunkSize + (chunkSize % 2);
+    }
+
+    if (dataOffset >= 0 && dataSize > 0 && audioFormat === 1 && bitsPerSample === 16) {
+      const frameBytes = numChannels * 2;
+      const frameCount = Math.floor(dataSize / frameBytes);
+      const samples = new Float32Array(frameCount);
+      for (let i = 0; i < frameCount; i++) {
+        let sum = 0;
+        for (let ch = 0; ch < numChannels; ch++) {
+          sum += view.getInt16(dataOffset + i * frameBytes + ch * 2, true) / 32768;
+        }
+        samples[i] = sum / numChannels;
+      }
+      return { samples, sampleRate };
+    }
+  }
+
+  // Handle raw headerless PCM (e.g., audio/l16;rate=24000 or audio/pcm)
+  const lowerMime = mimeType.toLowerCase();
+  if (lowerMime.includes('l16') || lowerMime.includes('pcm')) {
+    const rateMatch = /rate=(\d+)/i.exec(lowerMime);
+    const sampleRate = rateMatch ? Number(rateMatch[1]) || 24000 : 24000;
+    const sampleCount = Math.floor(buffer.byteLength / 2);
+    const samples = new Float32Array(sampleCount);
+    for (let i = 0; i < sampleCount; i++) {
+      samples[i] = view.getInt16(i * 2, true) / 32768;
+    }
+    return { samples, sampleRate };
+  }
+
+  return null;
+}
+
 function resampleFloat32(
   input: Float32Array,
   srcRate: number,
   dstRate: number,
   speedMultiplier = 1.0
 ): Float32Array {
+  if (input.length === 0) return new Float32Array(0);
   const effectiveRatio = (srcRate / dstRate) * speedMultiplier;
   const outLen = Math.max(1, Math.floor(input.length / effectiveRatio));
   const out = new Float32Array(outLen);
@@ -189,25 +263,36 @@ export async function synthesizeVoiceover(params: {
   });
 
   const audioBytes = base64ToArrayBuffer(ttsResult.audioBase64);
-  const decodeCtx = new AudioContext();
-  try {
-    const decoded = await decodeCtx.decodeAudioData(audioBytes);
-    const channelData = decoded.getChannelData(0);
-    // Apply subtle pitch & speed adjustment through resampling factor when requested
-    const pitchShift = Math.max(0.85, Math.min(1.2, params.pitchMultiplier ?? 1.0));
-    const combinedRate = Math.max(0.72, Math.min(1.4, finalRate * (1 + (pitchShift - 1) * 0.25)));
-    const resampled = resampleFloat32(channelData, decoded.sampleRate, TARGET_SAMPLE_RATE, combinedRate);
-    const mastered = masterVoicePcm(resampled);
-    const durationSeconds = mastered.length / TARGET_SAMPLE_RATE;
+  let channelData: Float32Array;
+  let sourceSampleRate: number;
 
-    return {
-      samples44kMono: mastered,
-      durationSeconds,
-      usedTts: true,
-    };
-  } finally {
-    await decodeCtx.close().catch(() => {});
+  const directDecoded = tryDecodeWavOrPcm(audioBytes, ttsResult.mimeType);
+  if (directDecoded && directDecoded.samples.length > 0) {
+    channelData = directDecoded.samples;
+    sourceSampleRate = directDecoded.sampleRate;
+  } else {
+    const decodeCtx = new AudioContext();
+    try {
+      const decoded = await decodeCtx.decodeAudioData(audioBytes);
+      channelData = decoded.getChannelData(0);
+      sourceSampleRate = decoded.sampleRate;
+    } finally {
+      await decodeCtx.close().catch(() => {});
+    }
   }
+
+  // Apply subtle pitch & speed adjustment through resampling factor when requested
+  const pitchShift = Math.max(0.85, Math.min(1.2, params.pitchMultiplier ?? 1.0));
+  const combinedRate = Math.max(0.72, Math.min(1.4, finalRate * (1 + (pitchShift - 1) * 0.25)));
+  const resampled = resampleFloat32(channelData, sourceSampleRate, TARGET_SAMPLE_RATE, combinedRate);
+  const mastered = masterVoicePcm(resampled);
+  const durationSeconds = mastered.length / TARGET_SAMPLE_RATE;
+
+  return {
+    samples44kMono: mastered,
+    durationSeconds,
+    usedTts: true,
+  };
 }
 
 export async function generateStandaloneVoiceoverFile(params: {

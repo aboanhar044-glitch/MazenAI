@@ -13,9 +13,11 @@ import {
   ProductImageItem,
   ProductionState,
   StudioFormState,
+  TemplateCategory,
   VoiceOverState,
 } from '../data/studioModels';
 import { generateStandaloneVoiceoverFile } from '../engine/audioSynthesizer';
+import { generateProductCutoutPreview } from '../engine/productCutoutEngine';
 import { produceMarketingVideo } from '../engine/videoEncoderEngine';
 
 const initialTemplate = MARKETING_TEMPLATES[0];
@@ -29,6 +31,9 @@ const INITIAL_FORM_STATE: StudioFormState = {
   productName: '',
   productDetails: '',
   images: [],
+  cutoutEnabled: true,
+  cutoutSensitivity: 0.5,
+  selectedSceneTypes: [],
   videoStyle: initialTemplate.defaultVideoStyle,
   storeNeed: initialTemplate.defaultStoreNeed,
   voiceId: VOICE_PROFILES[0].id,
@@ -62,6 +67,10 @@ function readAndNormalizeImage(file: File, maxDim = 1440): Promise<string> {
       img.onload = () => {
         const w = img.naturalWidth || img.width;
         const h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          reject(new Error(`تعذر قراءة أبعاد الصورة: ${file.name}`));
+          return;
+        }
         if (w <= maxDim && h <= maxDim && file.type === 'image/jpeg') {
           resolve(rawDataUrl);
           return;
@@ -124,6 +133,7 @@ export function useStudioStore() {
   const isVoiceoverCopyDirtyRef = useRef(false);
   const videoAbortRef = useRef<AbortController | null>(null);
   const voiceAbortRef = useRef<AbortController | null>(null);
+  const copyAbortRef = useRef<AbortController | null>(null);
   const timerRef = useRef<number | null>(null);
   const elapsedRef = useRef(0);
   const formStateRef = useRef(formState);
@@ -136,13 +146,49 @@ export function useStudioStore() {
     return () => {
       videoAbortRef.current?.abort();
       voiceAbortRef.current?.abort();
+      copyAbortRef.current?.abort();
       if (timerRef.current !== null) window.clearInterval(timerRef.current);
       if (productionUrlRef.current) URL.revokeObjectURL(productionUrlRef.current);
       if (voiceUrlRef.current) URL.revokeObjectURL(voiceUrlRef.current);
     };
   }, []);
 
+  // Re-generate cutout previews smoothly if user adjusts cutout sensitivity
+  useEffect(() => {
+    if (!formState.cutoutEnabled || formState.images.length === 0) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const snapshot = formStateRef.current.images;
+        const sensitivity = formStateRef.current.cutoutSensitivity;
+        const updated = await Promise.all(
+          snapshot.map(async (item) => {
+            try {
+              const res = await generateProductCutoutPreview(item.dataUrl, sensitivity);
+              return { ...item, cutoutPreviewUrl: res.previewDataUrl };
+            } catch {
+              return item;
+            }
+          })
+        );
+        if (cancelled) return;
+        setFormState((prev) => ({
+          ...prev,
+          images: prev.images.map((cur) => {
+            const match = updated.find((u) => u.id === cur.id);
+            return match ? { ...cur, cutoutPreviewUrl: match.cutoutPreviewUrl } : cur;
+          }),
+        }));
+      })();
+    }, 220);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [formState.cutoutSensitivity, formState.cutoutEnabled, formState.images.length]);
+
   const selectTemplate = useCallback((template: MarketingTemplate, applyDefaults = true) => {
+    copyAbortRef.current?.abort();
     isVoiceoverCopyDirtyRef.current = false;
     setFormState((prev) => {
       const renderedCopy = renderTemplateVoiceoverCopy({
@@ -174,8 +220,12 @@ export function useStudioStore() {
     });
   }, []);
 
+  const copyVariationCounterRef = useRef(0);
+
   const refreshVoiceoverCopyFromTemplate = useCallback(() => {
     isVoiceoverCopyDirtyRef.current = false;
+    copyVariationCounterRef.current += 1;
+    const variationIdx = copyVariationCounterRef.current;
     setFormState((prev) => ({
       ...prev,
       voiceoverCopy: renderTemplateVoiceoverCopy({
@@ -185,6 +235,7 @@ export function useStudioStore() {
         productDetails: prev.productDetails,
         phone: prev.phone,
         address: prev.address,
+        variationIndex: variationIdx,
       }),
       audioActionFeedback: null,
     }));
@@ -240,14 +291,23 @@ export function useStudioStore() {
     const toProcess = fileArray.slice(0, remainingSlots);
 
     try {
+      const sensitivity = formStateRef.current.cutoutSensitivity;
       const newItems: ProductImageItem[] = await Promise.all(
         toProcess.map(async (file, idx) => {
           const dataUrl = await readAndNormalizeImage(file, 1440);
+          let cutoutPreviewUrl: string | undefined;
+          try {
+            const cutoutRes = await generateProductCutoutPreview(dataUrl, sensitivity);
+            cutoutPreviewUrl = cutoutRes.previewDataUrl;
+          } catch {
+            cutoutPreviewUrl = undefined;
+          }
           return {
             id: `${Date.now()}_${idx}_${file.name}`,
             name: file.name,
             previewUrl: dataUrl,
             dataUrl,
+            cutoutPreviewUrl,
           };
         })
       );
@@ -277,6 +337,10 @@ export function useStudioStore() {
     const state = formStateRef.current;
     if (state.isAiCopyGenerating) return;
 
+    copyAbortRef.current?.abort();
+    const controller = new AbortController();
+    copyAbortRef.current = controller;
+
     setFormState((prev) => ({
       ...prev,
       isAiCopyGenerating: true,
@@ -292,6 +356,7 @@ export function useStudioStore() {
         phone: state.phone,
         address: state.address,
         durationSeconds: state.durationSeconds,
+        signal: controller.signal,
       });
 
       isVoiceoverCopyDirtyRef.current = true;
@@ -302,6 +367,10 @@ export function useStudioStore() {
         audioActionFeedback: `تم توليد نص صوتي احترافي متوافق مع قالب (${state.selectedTemplate.title}).`,
       }));
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setFormState((prev) => ({ ...prev, isAiCopyGenerating: false }));
+        return;
+      }
       setFormState((prev) => ({
         ...prev,
         isAiCopyGenerating: false,
@@ -414,12 +483,23 @@ export function useStudioStore() {
   }, [voiceOverState]);
 
   const validateForm = (state: StudioFormState): string | null => {
+    const isCollection = state.selectedTemplate.category === TemplateCategory.COLLECTION;
     if (!state.storeName.trim()) return 'يرجى إدخال اسم المتجر أو الشركة.';
     if (!state.phone.trim()) return 'يرجى إدخال رقم التواصل أو الواتساب.';
     if (!state.address.trim()) return 'يرجى إدخال عنوان المتجر أو الفرع.';
-    if (!state.productName.trim()) return 'يرجى إدخال اسم أو نوع المنتج.';
-    if (!state.productDetails.trim()) return 'يرجى كتابة وصف ومميزات المنتج.';
-    if (state.images.length === 0) return 'يرجى اختيار صورة واحدة على الأقل للمنتج.';
+    if (!state.productName.trim()) {
+      return isCollection
+        ? 'يرجى إدخال موضوع المديونية أو اسم الفاتورة/الحساب.'
+        : 'يرجى إدخال اسم أو نوع المنتج.';
+    }
+    if (!state.productDetails.trim()) {
+      return isCollection
+        ? 'يرجى كتابة تفاصيل المبلغ المستحق وطريقة السداد.'
+        : 'يرجى كتابة وصف ومميزات المنتج.';
+    }
+    if (!isCollection && state.images.length === 0) {
+      return 'يرجى اختيار صورة واحدة على الأقل للمنتج.';
+    }
     return null;
   };
 
@@ -452,6 +532,9 @@ export function useStudioStore() {
       durationSeconds: state.durationSeconds,
       extraNotes: state.extraNotes.trim(),
       selectedTemplate: state.selectedTemplate,
+      cutoutEnabled: state.cutoutEnabled,
+      cutoutSensitivity: state.cutoutSensitivity,
+      selectedSceneTypes: state.selectedSceneTypes,
     };
 
     setFormState((prev) => ({ ...prev, validationError: null, actionFeedback: null }));

@@ -1,5 +1,12 @@
 import { analyzeProductImages, generateScriptAndDialogue } from '../ai/marketingAiClient';
-import { MarketingRequest, MarketingScene } from '../data/studioModels';
+import { SCENE_VIEWING_OPTIONS } from '../data/presetsCatalog';
+import {
+  MarketingRequest,
+  MarketingScene,
+  SceneCameraAngle,
+  SceneEnvironmentId,
+  SceneLightingMood,
+} from '../data/studioModels';
 import {
   TARGET_SAMPLE_RATE,
   generateSoundEffectsBed,
@@ -151,8 +158,8 @@ export async function produceMarketingVideo(params: {
 
   const parsedDisplayMode = Number.parseInt(request.displayModeId, 10);
   const baseLayout = Number.isNaN(parsedDisplayMode)
-    ? Math.floor(Math.random() * 6)
-    : ((parsedDisplayMode % 6) + 6) % 6;
+    ? Math.floor(Math.random() * 10)
+    : ((parsedDisplayMode % 10) + 10) % 10;
 
   const scenes: MarketingScene[] =
     script.scenes.length > 0
@@ -165,16 +172,70 @@ export async function produceMarketingVideo(params: {
           },
         ];
 
-  onProgress(68, 'توليد المشاهد المتحركة وتصميم بطاقات المتجر...');
+  onProgress(
+    68,
+    request.cutoutEnabled
+      ? 'قص صورة المنتج وتجهيز المشاهد الواقعية المتنوعة...'
+      : 'توليد المشاهد المتحركة وتصميم بطاقات المتجر...'
+  );
+
+  const fallbackAngles: SceneCameraAngle[] = [
+    'hero_center',
+    'angle_left',
+    'floating_showcase',
+    'macro_zoom',
+    'angle_right',
+    'pedestal_rise',
+  ];
+  const fallbackMoods: SceneLightingMood[] = [
+    'warm_gold',
+    'soft_daylight',
+    'cool_studio',
+    'sunset_amber',
+    'neon_cyber',
+  ];
+  const preferredPool: SceneEnvironmentId[] =
+    request.selectedSceneTypes.length > 0
+      ? request.selectedSceneTypes
+      : SCENE_VIEWING_OPTIONS.map((o) => o.id);
+
+  // Cache cutout per source image index so identical images don't recompute
+  const visualsCache = new Map<number, PreparedSceneVisuals>();
 
   const preparedScenes: Array<{
     visuals: PreparedSceneVisuals;
     overlay: HTMLCanvasElement;
     layoutMode: number;
+    sceneType: SceneEnvironmentId;
+    cameraAngle: SceneCameraAngle;
+    lightingMood: SceneLightingMood;
   }> = scenes.map((scene, idx) => {
-    const sourceImg = loadedImages.length > 0 ? loadedImages[idx % loadedImages.length] : null;
-    const visuals = prepareSceneVisuals(sourceImg, VIDEO_WIDTH, VIDEO_HEIGHT);
+    const imgIdx = loadedImages.length > 0 ? idx % loadedImages.length : -1;
+    let visuals = visualsCache.get(imgIdx);
+    if (!visuals) {
+      const sourceImg = imgIdx >= 0 ? loadedImages[imgIdx] : null;
+      visuals = prepareSceneVisuals(
+        sourceImg,
+        VIDEO_WIDTH,
+        VIDEO_HEIGHT,
+        request.cutoutEnabled,
+        request.cutoutSensitivity
+      );
+      visualsCache.set(imgIdx, visuals);
+    }
+
     const layoutMode = baseLayout + idx;
+    const sceneType: SceneEnvironmentId =
+      request.selectedSceneTypes.length > 0
+        ? request.selectedSceneTypes.includes(scene.sceneType as SceneEnvironmentId)
+          ? (scene.sceneType as SceneEnvironmentId)
+          : preferredPool[idx % preferredPool.length]
+        : scene.sceneType ?? preferredPool[idx % preferredPool.length];
+    const cameraAngle: SceneCameraAngle =
+      scene.cameraAngle ?? fallbackAngles[idx % fallbackAngles.length];
+    const lightingMood: SceneLightingMood =
+      scene.lightingMood ?? fallbackMoods[idx % fallbackMoods.length];
+
     const overlay = buildStaticOverlay({
       width: VIDEO_WIDTH,
       height: VIDEO_HEIGHT,
@@ -185,13 +246,16 @@ export async function produceMarketingVideo(params: {
       address: request.address,
       layoutMode,
     });
-    return { visuals, overlay, layoutMode };
+    return { visuals, overlay, layoutMode, sceneType, cameraAngle, lightingMood };
   });
 
   const canvas = document.createElement('canvas');
   canvas.width = VIDEO_WIDTH;
   canvas.height = VIDEO_HEIGHT;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('تعذر تهيئة سياق الرسم (Canvas 2D) لإنتاج الفيديو.');
+  }
 
   const sceneDuration = totalDuration / scenes.length;
   renderFrame({
@@ -203,6 +267,15 @@ export async function produceMarketingVideo(params: {
     tLocal: 0,
     sceneDuration,
     layoutMode: preparedScenes[0].layoutMode,
+    sceneType: preparedScenes[0].sceneType,
+    cameraAngle: preparedScenes[0].cameraAngle,
+    lightingMood: preparedScenes[0].lightingMood,
+    brandCardFallback: {
+      storeName: request.storeName,
+      subjectTitle: request.productName,
+      badgeText: scenes[0].subBadge,
+      accentHex: request.selectedTemplate.accentHex,
+    },
   });
 
   const audioCtx = new AudioContext({ sampleRate: TARGET_SAMPLE_RATE });
@@ -226,7 +299,11 @@ export async function produceMarketingVideo(params: {
   const { mimeType, ext } = chooseSupportedVideoMimeType();
   const recorder = createSafeRecorder(combinedStream, mimeType);
   const resolvedMime = (recorder.mimeType || mimeType).split(';')[0];
-  const resolvedExt = resolvedMime.includes('mp4') ? 'mp4' : ext;
+  const resolvedExt = resolvedMime.includes('mp4')
+    ? 'mp4'
+    : resolvedMime.includes('webm')
+      ? 'webm'
+      : ext;
 
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (ev) => {
@@ -235,14 +312,20 @@ export async function produceMarketingVideo(params: {
     }
   };
 
+  let abortLoopOnError: ((err: Error) => void) | null = null;
+
   const recordingFinished = new Promise<Blob>((resolve, reject) => {
     recorder.onstop = () => {
       resolve(new Blob(chunks, { type: resolvedMime }));
     };
     recorder.onerror = () => {
-      reject(new Error('تعذر ترميز مسار الفيديو في المتصفح.'));
+      const err = new Error('تعذر ترميز مسار الفيديو في المتصفح.');
+      abortLoopOnError?.(err);
+      reject(err);
     };
   });
+  // Prevent unhandled rejection if recorder errors before awaiting recordingFinished
+  recordingFinished.catch(() => {});
 
   let rafId = 0;
   let intervalId: number | null = null;
@@ -265,6 +348,10 @@ export async function produceMarketingVideo(params: {
       if (s.visuals.foreground) {
         s.visuals.foreground.width = 0;
         s.visuals.foreground.height = 0;
+      }
+      if (s.visuals.productCutout) {
+        s.visuals.productCutout.width = 0;
+        s.visuals.productCutout.height = 0;
       }
       s.overlay.width = 0;
       s.overlay.height = 0;
@@ -289,6 +376,7 @@ export async function produceMarketingVideo(params: {
     const startTime = performance.now();
 
     await new Promise<void>((resolve, reject) => {
+      abortLoopOnError = reject;
       const tick = () => {
         if (signal?.aborted) {
           reject(new DOMException('تم إلغاء عملية الإنتاج.', 'AbortError'));
@@ -321,6 +409,15 @@ export async function produceMarketingVideo(params: {
           tLocal,
           sceneDuration,
           layoutMode: active.layoutMode,
+          sceneType: active.sceneType,
+          cameraAngle: active.cameraAngle,
+          lightingMood: active.lightingMood,
+          brandCardFallback: {
+            storeName: request.storeName,
+            subjectTitle: request.productName,
+            badgeText: scenes[sceneIdx]?.subBadge ?? request.selectedTemplate.badge,
+            accentHex: request.selectedTemplate.accentHex,
+          },
         });
 
         rafId = requestAnimationFrame(tick);
@@ -343,6 +440,9 @@ export async function produceMarketingVideo(params: {
       recorder.stop();
     }
     const videoBlob = await recordingFinished;
+    if (videoBlob.size === 0) {
+      throw new Error('لم يُنتج المتصفح بيانات فيديو صالحة. يرجى المحاولة مرة أخرى.');
+    }
     const videoUrl = URL.createObjectURL(videoBlob);
 
     onProgress(100, 'اكتمل إنتاج الفيديو بنجاح');

@@ -3,6 +3,7 @@ import {
   Clapperboard,
   ImagePlus,
   Loader2,
+  Scissors,
   SlidersHorizontal,
   Sparkles,
   Store,
@@ -10,19 +11,32 @@ import {
 } from 'lucide-react';
 import {
   OptionListModal,
+  SceneTypesPickerModal,
   StudioSelectorRow,
   VideoStylePickerModal,
 } from '../components/OptionPickers';
 import { VideoPreviewPanel } from '../components/VideoPreviewPanel';
 import {
   DURATION_OPTIONS,
+  SCENE_VIEWING_OPTIONS,
   STORE_DISPLAY_MODES,
   STORE_NEEDS_OPTIONS,
   VOICE_PROFILES,
 } from '../data/presetsCatalog';
-import { ProductionState, StudioFormState } from '../data/studioModels';
+import {
+  ProductionState,
+  SceneEnvironmentId,
+  StudioFormState,
+  TemplateCategory,
+} from '../data/studioModels';
 
-type ActiveModal = 'NONE' | 'DISPLAY_MODE' | 'VIDEO_STYLE' | 'STORE_NEED' | 'VOICE_PROFILE';
+type ActiveModal =
+  | 'NONE'
+  | 'DISPLAY_MODE'
+  | 'VIDEO_STYLE'
+  | 'STORE_NEED'
+  | 'VOICE_PROFILE'
+  | 'SCENE_TYPES';
 
 interface StudioScreenProps {
   formState: StudioFormState;
@@ -58,6 +72,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
   const previewAnchorRef = useRef<HTMLDivElement | null>(null);
 
   const isGenerating = productionState.status === 'processing';
+  const isCollectionTemplate = formState.selectedTemplate.category === TemplateCategory.COLLECTION;
   const accent = formState.selectedTemplate.accentHex;
 
   const displayLabel =
@@ -66,6 +81,13 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
 
   const voiceLabel =
     VOICE_PROFILES.find((v) => v.id === formState.voiceId)?.label ?? VOICE_PROFILES[0].label;
+
+  const sceneTypesSummary =
+    formState.selectedSceneTypes.length === 0
+      ? 'تلقائي متنوع (مشاهد واقعية متناسقة مع التعليق الصوتي)'
+      : formState.selectedSceneTypes
+          .map((id) => SCENE_VIEWING_OPTIONS.find((o) => o.id === id)?.label ?? id)
+          .join(' · ');
 
   const handleGenerateClick = async () => {
     const started = await onGenerateVideo();
@@ -181,36 +203,56 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
               />
             </section>
 
-            {/* Section 2: Product & Images */}
+            {/* Section 2: Product / Debt Subject & Images */}
             <section className="rounded-[20px] bg-[#0F172A]/88 border border-[rgba(148,163,184,0.18)] p-4 space-y-3">
               <div className="flex items-center gap-2 text-[#FBBF24]">
                 <ImagePlus className="w-5 h-5 shrink-0" />
-                <h2 className="text-sm font-bold">ثانياً: المنتج والصور من جهازك</h2>
+                <h2 className="text-sm font-bold">
+                  {isCollectionTemplate
+                    ? 'ثانياً: تفاصيل المديونية / الفاتورة والشعار'
+                    : 'ثانياً: المنتج والصور من جهازك'}
+                </h2>
               </div>
 
               <StudioInput
-                label="نوع / اسم المنتج المطلوب تسويقه *"
+                label={
+                  isCollectionTemplate
+                    ? 'موضوع المديونية / رقم الفاتورة أو الحساب *'
+                    : 'نوع / اسم المنتج المطلوب تسويقه *'
+                }
                 value={formState.productName}
                 onChange={(val) => onUpdateField('productName', val)}
-                placeholder="مثال: سماعة لاسلكية بعزل ضوضاء"
+                placeholder={
+                  isCollectionTemplate
+                    ? 'مثال: رصيد الحساب الشهري / فاتورة رقم 1045'
+                    : 'مثال: سماعة لاسلكية بعزل ضوضاء'
+                }
               />
 
               <div>
                 <label className="block text-[13px] text-[#CBD5E1] mb-1.5">
-                  وصف ومميزات المنتج *
+                  {isCollectionTemplate
+                    ? 'تفاصيل المبلغ المستحق وشروط السداد *'
+                    : 'وصف ومميزات المنتج *'}
                 </label>
                 <textarea
                   rows={3}
                   value={formState.productDetails}
                   onChange={(e) => onUpdateField('productDetails', e.target.value)}
-                  placeholder="اذكر المميزات، الخامة، السعر أو العرض، والضمان..."
+                  placeholder={
+                    isCollectionTemplate
+                      ? 'اذكر قيمة المبلغ أو الدفعة، موعد السداد، أو إمكانية التقسيط والتحويل...'
+                      : 'اذكر المميزات، الخامة، السعر أو العرض، والضمان...'
+                  }
                   className="w-full rounded-[14px] bg-[#0F172A] border border-[rgba(148,163,184,0.18)] focus:border-[#F59E0B] focus:outline-none px-3.5 py-3 text-[15px] text-[#F8FAFC] placeholder:text-[#94A3B8] resize-y"
                 />
               </div>
 
               <div>
                 <label className="block text-[13px] text-[#CBD5E1] mb-2">
-                  اختيار صورة أو عدة صور للمنتج *
+                  {isCollectionTemplate
+                    ? 'إضافة شعار المتجر أو صورة فاتورة (اختياري — يُنشئ بطاقة إشعار إذا تركته فارغاً)'
+                    : 'اختيار صورة أو عدة صور للمنتج *'}
                 </label>
                 <input
                   ref={fileInputRef}
@@ -240,25 +282,100 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
 
                 {formState.images.length > 0 && (
                   <div className="flex items-center gap-2.5 overflow-x-auto pt-3 pb-1">
-                    {formState.images.map((img) => (
-                      <div key={img.id} className="relative w-[84px] h-[84px] shrink-0">
-                        <img
-                          src={img.previewUrl}
-                          alt={img.name}
-                          className="w-full h-full object-cover rounded-xl border border-[rgba(148,163,184,0.22)]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => onRemoveImage(img.id)}
-                          aria-label="حذف الصورة"
-                          className="absolute top-1 left-1 w-6 h-6 rounded-full bg-black/75 hover:bg-black text-white flex items-center justify-center cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                    {formState.images.map((img) => {
+                      const shownUrl =
+                        formState.cutoutEnabled && img.cutoutPreviewUrl
+                          ? img.cutoutPreviewUrl
+                          : img.previewUrl;
+                      return (
+                        <div key={img.id} className="relative w-[92px] h-[92px] shrink-0">
+                          <div
+                            className="w-full h-full rounded-xl border border-[rgba(148,163,184,0.22)] overflow-hidden flex items-center justify-center"
+                            style={
+                              formState.cutoutEnabled && img.cutoutPreviewUrl
+                                ? {
+                                    backgroundImage:
+                                      'linear-gradient(45deg, #111827 25%, transparent 25%), linear-gradient(-45deg, #111827 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #111827 75%), linear-gradient(-45deg, transparent 75%, #111827 75%)',
+                                    backgroundSize: '14px 14px',
+                                    backgroundPosition: '0 0, 0 7px, 7px -7px, -7px 0px',
+                                    backgroundColor: '#1E293B',
+                                  }
+                                : undefined
+                            }
+                          >
+                            <img
+                              src={shownUrl}
+                              alt={img.name}
+                              className={`w-full h-full ${
+                                formState.cutoutEnabled && img.cutoutPreviewUrl
+                                  ? 'object-contain p-1.5'
+                                  : 'object-cover'
+                              }`}
+                            />
+                          </div>
+                          {formState.cutoutEnabled && img.cutoutPreviewUrl && (
+                            <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-black/75 text-[9px] font-bold text-[#34D399]">
+                              تم القص
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onRemoveImage(img.id)}
+                            aria-label="حذف الصورة"
+                            className="absolute top-1 left-1 w-6 h-6 rounded-full bg-black/75 hover:bg-black text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
+
+                {/* Product Cutout Controls */}
+                <div className="mt-3 rounded-[14px] bg-[#070B14]/75 border border-[rgba(148,163,184,0.16)] p-3 space-y-2.5">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <Scissors className="w-4 h-4 text-[#34D399] shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-bold text-[#F8FAFC]">
+                          قص صورة المنتج تلقائياً ووضعه في مشاهد واقعية
+                        </div>
+                        <div className="text-[11px] text-[#94A3B8]">
+                          يعزل المنتج من الخلفية ويدمجه بظلال واقعية على منصات ومشاهد متغيرة
+                        </div>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={formState.cutoutEnabled}
+                      onChange={(e) => onUpdateField('cutoutEnabled', e.target.checked)}
+                      className="w-5 h-5 accent-[#10B981] rounded cursor-pointer shrink-0"
+                    />
+                  </label>
+
+                  {formState.cutoutEnabled && (
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] text-[#CBD5E1] mb-1">
+                        <span>دقة قص الخلفية (عدّلها إذا بقي جزء من الخلفية)</span>
+                        <span className="font-bold text-[#34D399] tabular-nums" dir="ltr">
+                          {Math.round(formState.cutoutSensitivity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.15}
+                        max={0.9}
+                        step={0.05}
+                        value={formState.cutoutSensitivity}
+                        onChange={(e) =>
+                          onUpdateField('cutoutSensitivity', parseFloat(e.target.value))
+                        }
+                        className="w-full accent-[#10B981] cursor-pointer"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
             </section>
 
@@ -270,6 +387,12 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
                   ثالثاً: خيارات الفيديو واحتياجات صاحب المتجر
                 </h2>
               </div>
+
+              <StudioSelectorRow
+                label="أنواع المشاهد والمشاهدة المطلوبة (أمام خلفية واقعية)"
+                selectedText={sceneTypesSummary}
+                onClick={() => setActiveModal('SCENE_TYPES')}
+              />
 
               <StudioSelectorRow
                 label="اختر شكل ونمط الفيديو (240 خيار متنوع)"
@@ -406,6 +529,16 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
         itemLabel={(v) => v.label}
         isSelected={(v) => v.id === formState.voiceId}
         onSelect={(v) => onUpdateField('voiceId', v.id)}
+        onClose={() => setActiveModal('NONE')}
+      />
+
+      <SceneTypesPickerModal
+        isOpen={activeModal === 'SCENE_TYPES'}
+        options={SCENE_VIEWING_OPTIONS}
+        selectedIds={formState.selectedSceneTypes}
+        onChangeSelected={(ids) =>
+          onUpdateField('selectedSceneTypes', ids as SceneEnvironmentId[])
+        }
         onClose={() => setActiveModal('NONE')}
       />
     </div>

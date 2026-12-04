@@ -3,6 +3,7 @@ export enum TemplateCategory {
   SALES = 'SALES',
   LAUNCH = 'LAUNCH',
   VIRAL = 'VIRAL',
+  COLLECTION = 'COLLECTION',
 }
 
 export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
@@ -10,7 +11,42 @@ export const TEMPLATE_CATEGORY_LABELS: Record<TemplateCategory, string> = {
   [TemplateCategory.SALES]: 'مبيعات وعروض',
   [TemplateCategory.LAUNCH]: 'إطلاق وتميز',
   [TemplateCategory.VIRAL]: 'محتوى سريع وثقة',
+  [TemplateCategory.COLLECTION]: 'تحصيل وسداد المديونية',
 };
+
+export type SceneEnvironmentId =
+  | 'luxury_marble'
+  | 'wooden_lifestyle'
+  | 'neon_tech'
+  | 'nature_sunlight'
+  | 'silk_pedestal'
+  | 'kitchen_cafe'
+  | 'outdoor_urban'
+  | 'unboxing_closeup'
+  | 'executive_desk'
+  | 'financial_minimal';
+
+export type SceneCameraAngle =
+  | 'hero_center'
+  | 'angle_left'
+  | 'angle_right'
+  | 'macro_zoom'
+  | 'floating_showcase'
+  | 'pedestal_rise';
+
+export type SceneLightingMood =
+  | 'warm_gold'
+  | 'cool_studio'
+  | 'sunset_amber'
+  | 'neon_cyber'
+  | 'soft_daylight';
+
+export interface SceneViewingOption {
+  id: SceneEnvironmentId;
+  label: string;
+  description: string;
+  accentHex: string;
+}
 
 export interface MarketingTemplate {
   id: string;
@@ -32,6 +68,7 @@ export interface ProductImageItem {
   name: string;
   previewUrl: string;
   dataUrl: string;
+  cutoutPreviewUrl?: string;
 }
 
 export interface MarketingRequest {
@@ -48,12 +85,18 @@ export interface MarketingRequest {
   durationSeconds: number;
   extraNotes: string;
   selectedTemplate: MarketingTemplate;
+  cutoutEnabled: boolean;
+  cutoutSensitivity: number;
+  selectedSceneTypes: SceneEnvironmentId[];
 }
 
 export interface MarketingScene {
   caption: string;
   subBadge: string;
   aiMotionPrompt: string;
+  sceneType?: SceneEnvironmentId;
+  cameraAngle?: SceneCameraAngle;
+  lightingMood?: SceneLightingMood;
 }
 
 export interface MarketingScript {
@@ -113,6 +156,9 @@ export interface StudioFormState {
   productName: string;
   productDetails: string;
   images: ProductImageItem[];
+  cutoutEnabled: boolean;
+  cutoutSensitivity: number;
+  selectedSceneTypes: SceneEnvironmentId[];
   videoStyle: string;
   storeNeed: string;
   voiceId: string;

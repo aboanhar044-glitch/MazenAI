@@ -255,3 +255,121 @@ export const VideoStylePickerModal: React.FC<VideoStylePickerModalProps> = ({
     </div>
   );
 };
+
+interface SceneTypesPickerModalProps {
+  isOpen: boolean;
+  options: Array<{ id: string; label: string; description: string; accentHex: string }>;
+  selectedIds: string[];
+  onChangeSelected: (ids: string[]) => void;
+  onClose: () => void;
+}
+
+export const SceneTypesPickerModal: React.FC<SceneTypesPickerModalProps> = ({
+  isOpen,
+  options,
+  selectedIds,
+  onChangeSelected,
+  onClose,
+}) => {
+  useModalBehavior(isOpen, onClose);
+  if (!isOpen) return null;
+
+  const isAutoMode = selectedIds.length === 0;
+
+  const toggleOption = (id: string) => {
+    if (selectedIds.includes(id)) {
+      onChangeSelected(selectedIds.filter((x) => x !== id));
+    } else {
+      onChangeSelected([...selectedIds, id]);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="اختيار أنواع المشاهدة والمشاهد"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-xs p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl bg-[#0F172A] border border-[rgba(148,163,184,0.22)] p-5 shadow-2xl max-h-[85vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <h3 className="text-base font-extrabold text-[#F59E0B]">
+            أنواع المشاهد والمشاهدة المطلوبة
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق"
+            className="w-9 h-9 rounded-full bg-[#1E293B] text-[#CBD5E1] hover:text-white flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <p className="text-xs text-[#94A3B8] mb-3 leading-5">
+          اختر مشهداً واحداً أو عدة مشاهد ليتم وضع صورة المنتج المقصوصة داخلها بالتناغم مع التعليق
+          الصوتي، أو اتركه تلقائياً لتنويع المشاهد ذكياً.
+        </p>
+
+        <div className="overflow-y-auto space-y-2 flex-1 pr-0.5">
+          <button
+            type="button"
+            onClick={() => onChangeSelected([])}
+            className={`w-full rounded-[14px] px-3.5 py-3 flex items-center justify-between gap-3 text-right border transition-colors cursor-pointer ${
+              isAutoMode
+                ? 'bg-[#F59E0B]/15 border-[#F59E0B] text-[#FBBF24]'
+                : 'bg-[#1E293B] border-[rgba(148,163,184,0.18)] text-[#F8FAFC] hover:border-[#F59E0B]/45'
+            }`}
+          >
+            <div className="flex-1">
+              <div className="text-[13px] font-bold">
+                تلقائي متنوع متناسق مع التعليق الصوتي (موصى به)
+              </div>
+              <div className="text-[11px] text-[#94A3B8] mt-0.5">
+                يختار محرك الذكاء الاصطناعي أفضل مزيج من المشاهد الواقعية لكل جملة في الإعلان.
+              </div>
+            </div>
+            {isAutoMode && <CheckCircle2 className="w-5 h-5 text-[#F59E0B] shrink-0" />}
+          </button>
+
+          {options.map((opt) => {
+            const selected = selectedIds.includes(opt.id);
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => toggleOption(opt.id)}
+                style={{
+                  borderColor: selected ? opt.accentHex : 'rgba(148, 163, 184, 0.18)',
+                  backgroundColor: selected ? `${opt.accentHex}1F` : '#1E293B',
+                }}
+                className="w-full rounded-[14px] px-3.5 py-3 flex items-center justify-between gap-3 text-right border transition-colors cursor-pointer"
+              >
+                <div className="flex-1">
+                  <div className="text-[13px] font-bold text-[#F8FAFC]">{opt.label}</div>
+                  <div className="text-[11px] text-[#94A3B8] mt-0.5">{opt.description}</div>
+                </div>
+                {selected && (
+                  <CheckCircle2 className="w-5 h-5 shrink-0" style={{ color: opt.accentHex }} />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-3.5 w-full h-11 rounded-[14px] bg-[#F59E0B] hover:bg-[#D97706] text-[#070B14] font-bold text-sm transition-colors cursor-pointer"
+        >
+          تأكيد الاختيار ({isAutoMode ? 'تلقائي متنوع' : `${selectedIds.length} مشاهد مختارة`})
+        </button>
+      </div>
+    </div>
+  );
+};
+

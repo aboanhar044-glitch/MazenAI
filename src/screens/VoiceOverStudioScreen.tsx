@@ -161,7 +161,7 @@ export const VoiceOverStudioScreen: React.FC<VoiceOverStudioScreenProps> = ({
               className="h-11 rounded-xl px-3 text-[#CBD5E1] hover:text-white hover:bg-white/5 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>استعادة نص القالب</span>
+              <span>صياغة جديدة من القالب</span>
             </button>
           </div>
         </section>
@@ -312,6 +312,11 @@ const GeneratedAudioPlayerCard: React.FC<GeneratedAudioPlayerCardProps> = ({
   const [currentSec, setCurrentSec] = useState(0);
 
   useEffect(() => {
+    const el = audioRef.current;
+    if (el) {
+      el.pause();
+      el.currentTime = 0;
+    }
     setIsPlaying(false);
     setCurrentSec(0);
     setDurationSec(Math.max(1, ready.durationSeconds));

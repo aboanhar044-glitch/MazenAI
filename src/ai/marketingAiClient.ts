@@ -1,12 +1,20 @@
 import { MarketingRequest, MarketingScript, MarketingTemplate } from '../data/studioModels';
 
+function isGeminiSupportedImageDataUrl(dataUrl: string): boolean {
+  return /^data:image\/(?:jpeg|png|webp);base64,/i.test(dataUrl);
+}
+
 async function scaleImageDataUrl(dataUrl: string, maxDim = 512): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
       const w = img.naturalWidth || img.width;
       const h = img.naturalHeight || img.height;
-      if (w <= maxDim && h <= maxDim) {
+      if (w <= maxDim && h <= maxDim && isGeminiSupportedImageDataUrl(dataUrl)) {
+        resolve(dataUrl);
+        return;
+      }
+      if (!w || !h) {
         resolve(dataUrl);
         return;
       }
@@ -95,13 +103,18 @@ export async function generateScriptAndDialogue(params: {
         storeNeed: request.storeNeed,
         durationSeconds: request.durationSeconds,
         extraNotes: request.extraNotes,
+        cutoutEnabled: request.cutoutEnabled,
+        selectedSceneTypes: request.selectedSceneTypes,
         selectedTemplate: {
+          id: request.selectedTemplate.id,
+          category: request.selectedTemplate.category,
           title: request.selectedTemplate.title,
           subtitle: request.selectedTemplate.subtitle,
           promptDirective: request.selectedTemplate.promptDirective,
         },
       },
       visualContext,
+      variationSeed: Date.now() + Math.floor(Math.random() * 10000),
     },
     signal
   );
@@ -121,6 +134,8 @@ export async function generateVoiceoverCopyForTemplate(params: {
     '/api/ai/voiceover-copy',
     {
       template: {
+        id: params.template.id,
+        category: params.template.category,
         title: params.template.title,
         subtitle: params.template.subtitle,
         promptDirective: params.template.promptDirective,
@@ -131,6 +146,7 @@ export async function generateVoiceoverCopyForTemplate(params: {
       phone: params.phone,
       address: params.address,
       durationSeconds: params.durationSeconds,
+      variationSeed: Date.now() + Math.floor(Math.random() * 10000),
     },
     params.signal
   );

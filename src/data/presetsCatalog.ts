@@ -1,4 +1,4 @@
-import { MarketingTemplate, TemplateCategory } from './studioModels';
+import { MarketingTemplate, SceneViewingOption, TemplateCategory } from './studioModels';
 
 export interface VoiceProfile {
   id: string;
@@ -14,7 +14,74 @@ export interface StoreDisplayMode {
   label: string;
 }
 
+export const SCENE_VIEWING_OPTIONS: SceneViewingOption[] = [
+  {
+    id: 'luxury_marble',
+    label: 'منصة رخام وإضاءة استوديو فاخرة',
+    description: 'منصة رخامية مع إضاءة علوية مركزة وانعكاس أنيق يناسب المنتجات الراقية.',
+    accentHex: '#FBBF24',
+  },
+  {
+    id: 'wooden_lifestyle',
+    label: 'طاولة خشبية في ديكور منزلي دافئ',
+    description: 'طاولة خشب طبيعي مع إضاءة نافذة دافئة تعطي إحساس الاستخدام الواقعي.',
+    accentHex: '#F59E0B',
+  },
+  {
+    id: 'neon_tech',
+    label: 'منصة زجاجية داكنة وإضاءة نيون عصرية',
+    description: 'خلفية داكنة عاكسة بألوان نيون حيوية مثالية للتقنية والإعلانات السريعة.',
+    accentHex: '#38BDF8',
+  },
+  {
+    id: 'nature_sunlight',
+    label: 'مشهد طبيعي بإضاءة شمس ذهبية وظلال',
+    description: 'حجر طبيعي دافئ مع أشعة شمس ذهبية وظلال أوراق شجر متدرجة.',
+    accentHex: '#34D399',
+  },
+  {
+    id: 'silk_pedestal',
+    label: 'خلفية حريرية ومنصة عرض مخملية',
+    description: 'موجات حريرية ناعمة ومنصة أنيقة تلائم العطور والأزياء والهدايا.',
+    accentHex: '#FB7185',
+  },
+  {
+    id: 'kitchen_cafe',
+    label: 'سطح رخامي مضيء وأجواء كافيه',
+    description: 'أجواء صباحية مشرقة مع بوكيه دافئ يناسب الأغذية والمشروبات والأدوات.',
+    accentHex: '#2DD4BF',
+  },
+  {
+    id: 'outdoor_urban',
+    label: 'لقطة خارجية عصرية بعمق ميدان',
+    description: 'تدرج نهاري معماري وبوكيه ناعم يبرز المنتج في بيئة واقعية مفتوحة.',
+    accentHex: '#60A5FA',
+  },
+  {
+    id: 'unboxing_closeup',
+    label: 'لقطة مقرّبة سينمائية (Close-Up)',
+    description: 'تركيز بصري مقرّب وإبراز لتفاصيل المنتج مع حركة كاميرا ديناميكية.',
+    accentHex: '#A78BFA',
+  },
+  {
+    id: 'executive_desk',
+    label: 'مكتب إداري عصري وإضاءة دافئة (للأعمال والمديونية)',
+    description: 'سطح مكتب تنفيذي أنيق وإضاءة هادئة مناسبة لإشعارات المتجر وسداد المستحقات.',
+    accentHex: '#F59E0B',
+  },
+  {
+    id: 'financial_minimal',
+    label: 'منصة مالية حديثة وإضاءة احترافية نظيفة',
+    description: 'خلفية رقمية راقية بتباين عالٍ مثالية لرسائل الحسابات والفواتير والتذكير بالسداد.',
+    accentHex: '#10B981',
+  },
+];
+
 export const SECTORS: string[] = [
+  'تذكير ودي بسداد المديونية',
+  'إشعار رسمي لتسوية الحسابات والمستحقات',
+  'عرض تسهيلات وجدولة الديون',
+  'رسالة شكر وتذكير بالمبالغ المتبقية',
   'مراجعة عميل حقيقي (UGC)',
   'إعلان تيك توك سريع وحماسي',
   'إعلان سينمائي وفخم',
@@ -55,6 +122,9 @@ export const CREATIVE_ANGLES: string[] = [
 ];
 
 export const STORE_NEEDS_OPTIONS: string[] = [
+  'تحصيل المديونيات والمبالغ المتأخرة بلباقة واحترافية',
+  'تذكير العملاء بمواعيد سداد الأقساط والفواتير المفتوحة',
+  'تشجيع السداد المبكر بعروض خصم أو جدولة ميسّرة',
   'زيادة المبيعات المباشرة وتلقي الطلبات فوراً',
   'زيادة رسائل الواتساب والاتصالات الهاتفية للمتجر',
   'جذب الزوار إلى مقر المتجر أو الفرع مباشرة',
@@ -137,13 +207,17 @@ export const VOICE_PROFILES: VoiceProfile[] = [
 ];
 
 export const STORE_DISPLAY_MODES: StoreDisplayMode[] = [
-  { id: 'auto', label: 'تلقائي متجدد (يتغير في كل مرة)' },
-  { id: '0', label: 'النمط 1: شريط علوي بإطار نيون + بطاقة تواصل مدمجة' },
-  { id: '1', label: 'النمط 2: شارة متجر بارزة + شريط معلومات عصري' },
-  { id: '2', label: 'النمط 3: بطاقة متجر كلاسيكية + بطاقتان منفصلتان للرقم والعنوان' },
-  { id: '3', label: 'النمط 4: شريط علوي مضيء + بطاقة تواصل بارزة' },
-  { id: '4', label: 'النمط 5: إطار متجر أنيق + فصل بصري للهاتف والعنوان' },
-  { id: '5', label: 'النمط 6: تباين داكن-مضيء احترافي للمنصات القصيرة' },
+  { id: 'auto', label: 'تلقائي متجدد (يتغير بين 10 تصاميم في كل مرة)' },
+  { id: '0', label: 'التصميم 1: شريط علوي بإطار نيون + بطاقة تواصل مدمجة' },
+  { id: '1', label: 'التصميم 2: شارة متجر بارزة + شريط معلومات عصري' },
+  { id: '2', label: 'التصميم 3: بطاقة متجر كلاسيكية + بطاقتان منفصلتان للرقم والعنوان' },
+  { id: '3', label: 'التصميم 4: شريط علوي مضيء + بطاقة تواصل بارزة' },
+  { id: '4', label: 'التصميم 5: إطار متجر أنيق + فصل بصري للهاتف والعنوان' },
+  { id: '5', label: 'التصميم 6: تباين داكن-مضيء احترافي للمنصات القصيرة' },
+  { id: '6', label: 'التصميم 7: تصميم زجاجي شفاف (Glassmorphism) بلمسة فاخرة' },
+  { id: '7', label: 'التصميم 8: بطاقة إشعار وفاتورة رسمية بإطار ذهبي' },
+  { id: '8', label: 'التصميم 9: شريط عرض جانبي متدرج + تذييل حديث' },
+  { id: '9', label: 'التصميم 10: تصميم VIP ملكي بإطار مزدوج وتباين عالٍ' },
 ];
 
 export const DURATION_OPTIONS: number[] = [15, 30, 45, 60];
@@ -277,7 +351,95 @@ export const MARKETING_TEMPLATES: MarketingTemplate[] = [
     accentHex: '#F43F5E',
     iconKey: 'celebration',
   },
+  {
+    id: 'debt_friendly_reminder',
+    title: 'تذكير ودي بسداد المديونية',
+    subtitle: 'رسالة صوتية راقية ومحترمة تذكّر العميل بسداد المبالغ المستحقة مع الحفاظ على الود والثقة.',
+    badge: 'تحصيل ودي',
+    category: TemplateCategory.COLLECTION,
+    recommendedDuration: 30,
+    defaultVideoStyle: 'تذكير ودي بسداد المديونية — بحوار شخصي عفوي كأنه نصيحة صديق',
+    defaultStoreNeed: 'تحصيل المديونيات والمبالغ المتأخرة بلباقة واحترافية',
+    promptDirective:
+      'خاطب العميل بأسلوب دافئ ومحترم يقدّر علاقة الثقة المستمرة مع المتجر، وذكّره بلطف بضرورة تسوية المبلغ المتبقي أو الفاتورة المفتوحة، ووجّهه بوضوح للتواصل أو السداد عبر رقم المتجر أو زيارة الفرع.',
+    defaultVoiceoverCopy:
+      'عميلنا العزيز، نشكر ثقتكم الدائمة في {store}. نود تذكيركم بلطف بموعد سداد {product} وفق التفاصيل: {details}. يسعدنا تواصلكم وتأكيد السداد عبر {phone} أو زيارتنا في {address} لاستمرار خدماتنا لكم بكل سرور.',
+    accentHex: '#10B981',
+    iconKey: 'handshake',
+  },
+  {
+    id: 'debt_formal_notice',
+    title: 'إشعار رسمي لتسوية المستحقات',
+    subtitle: 'صياغة عملية واضحة ومهذبة لإقفال الحسابات المتأخرة والمبالغ المستحقة قبل انتهاء المهلة.',
+    badge: 'إشعار رسمي',
+    category: TemplateCategory.COLLECTION,
+    recommendedDuration: 30,
+    defaultVideoStyle: 'إشعار رسمي لتسوية الحسابات والمستحقات — بأسلوب عرض احترافي للمواصفات والتفاصيل',
+    defaultStoreNeed: 'تذكير العملاء بمواعيد سداد الأقساط والفواتير المفتوحة',
+    promptDirective:
+      'استخدم لغة تجارية رسمية واضحة ومهذبة تؤكد على أهمية تسوية المديونية والمبالغ المستحقة لتحديث السجل المالي وتفادي إيقاف الحساب أو التسهيلات، مع ذكر بيانات السداد بدقة.',
+    defaultVoiceoverCopy:
+      'إشعار هام من قسم الحسابات في {store}. يرجى المبادرة بسداد المستحقات الخاصة بـ {product}، {details}، وذلك لإقفال الرصيد المفتوح في موعده. للمراجعة أو إرسال إشعار التحويل تواصلوا معنا على {phone} أو في مقرنا {address}.',
+    accentHex: '#F59E0B',
+    iconKey: 'receipt',
+  },
+  {
+    id: 'debt_installment_offer',
+    title: 'تسهيلات السداد وجدولة الديون',
+    subtitle: 'يشجع العميل على المبادرة بالسداد عبر طرح حلول مرنة أو خصم خاص عند الإقفال السريع.',
+    badge: 'حلول سداد مرنة',
+    category: TemplateCategory.COLLECTION,
+    recommendedDuration: 30,
+    defaultVideoStyle: 'عرض تسهيلات وجدولة الديون — بمقارنة ذكية توضح فرق القيمة والسعر',
+    defaultStoreNeed: 'تشجيع السداد المبكر بعروض خصم أو جدولة ميسّرة',
+    promptDirective:
+      'ركّز على أن المتجر يقدّر ظروف العميل ويفتح له باباً مرناً لتسوية المديونية عبر جدولة مريحة أو ميزة عند السداد الفوري، مع دعوة إيجابية وسريعة للتواصل والاتفاق.',
+    defaultVoiceoverCopy:
+      'في {store} نحرص دائماً على راحتكم وتسهيل معاملاتكم. بخصوص {product} ({details})، يسرنا توفير خيارات مرنة لتسوية المبلغ أو جدولته بما يناسبكم. بادر بالتواصل معنا اليوم على {phone} أو في {address} لإغلاق حسابك بكل يسر.',
+    accentHex: '#38BDF8',
+    iconKey: 'wallet',
+  },
+  {
+    id: 'debt_smart_followup',
+    title: 'رسالة متابعة سريعة لسداد الرصيد',
+    subtitle: 'فيديو قصير ومباشر مخصص للإرسال عبر الواتساب لتذكير العميل بالمبلغ المطلوب بأسلوب متجدد.',
+    badge: 'متابعة واتساب',
+    category: TemplateCategory.COLLECTION,
+    recommendedDuration: 15,
+    defaultVideoStyle: 'رسالة شكر وتذكير بالمبالغ المتبقية — بأسلوب راقٍ وبسيط يناسب جميع الفئات',
+    defaultStoreNeed: 'تحصيل المديونيات والمبالغ المتأخرة بلباقة واحترافية',
+    promptDirective:
+      'اجعل الرسالة قصيرة ومباشرة ومركّزة على سرعة التذكير بالمبلغ المستحق وطريقة السداد عبر الواتساب أو التحويل البنكي في ثوانٍ معدودة وبأسلوب متغير في كل مرة.',
+    defaultVoiceoverCopy:
+      'تحية طيبة من {store}! رسالة سريعة لتذكيركم بسداد مستحقات {product}، {details}. يمكنكم السداد أو إرسال الحوالة مباشرة عبر الرقم {phone} أو مراجعتنا في {address}. شاكرين تعاونكم الدائم!',
+    accentHex: '#A78BFA',
+    iconKey: 'flash',
+  },
 ];
+
+const TEMPLATE_COPY_VARIATIONS: Record<string, string[]> = {
+  debt_friendly_reminder: [
+    'عميلنا العزيز، نشكر ثقتكم الدائمة في {store}. نود تذكيركم بلطف بموعد سداد {product} وفق التفاصيل: {details}. يسعدنا تواصلكم وتأكيد السداد عبر {phone} أو زيارتنا في {address} لاستمرار خدماتنا لكم بكل سرور.',
+    'أهلاً بكم دائماً في {store}. تقديراً لعلاقتنا المميزة معكم، نذكركم بكل ود بتسوية المبلغ المستحق عن {product} ({details}). تواصلوا معنا لإتمام السداد بسهولة عبر {phone} أو في فرعنا {address}.',
+    'تحية تقدير من أسرة {store}! نلفت عنايتكم الكريمة إلى وجود رصيد مستحق يخص {product}، {details}. بادر بتسويته اليوم عبر {phone} أو بزيارتنا في {address} ودمتم محل ثقتنا.',
+    'شريكنا العزيز في {store}، ثقتكم هي رأس مالنا. نذكركم بموعد سداد {product} ({details}) لإبقاء حسابكم مفعّلاً ومتميزاً لدينا. أرسل تأكيد التحويل الآن على {phone} — {address}.',
+  ],
+  debt_formal_notice: [
+    'إشعار هام من قسم الحسابات في {store}. يرجى المبادرة بسداد المستحقات الخاصة بـ {product}، {details}، وذلك لإقفال الرصيد المفتوح في موعده. للمراجعة أو إرسال إشعار التحويل تواصلوا معنا على {phone} أو في مقرنا {address}.',
+    'تنبيه مالي صادر عن إدارة {store}: نرجو منكم سرعة تسوية المبالغ المتأخرة عن {product} ({details}) قبل إغلاق الدورة المالية الحالية. للتنسيق والسداد الفوري يرجى الاتصال على {phone} أو الحضور إلى {address}.',
+    'إلى عملائنا الكرام في {store}: نود إشعاركم بضرورة استكمال سداد الفاتورة والمديونية المتعلقة بـ {product}، {details}، تفادياً لتجميد المزايا والتوريد. للتأكيد السريع عبر الواتساب أو الاتصال: {phone} — {address}.',
+  ],
+  debt_installment_offer: [
+    'في {store} نحرص دائماً على راحتكم وتسهيل معاملاتكم. بخصوص {product} ({details})، يسرنا توفير خيارات مرنة لتسوية المبلغ أو جدولته بما يناسبكم. بادر بالتواصل معنا اليوم على {phone} أو في {address} لإغلاق حسابك بكل يسر.',
+    'عرض تسوية ميسّر من {store}! نساعدكم على إنهاء مستحقات {product} ({details}) بخطط سداد مرنة ومريحة. لا تتردد في مراسلتنا الآن على {phone} أو زيارتنا في {address} لترتيب الدفعة المناسبة لك.',
+    'عميلنا الكريم، يهمنا استمرار تعاملنا المثمر في {store}. إذا كان لديكم رصيد مفتوح عن {product} ({details})، تواصلوا معنا على {phone} للحصول على خطة سداد ميسّرة وتسهيلات فورية في {address}.',
+  ],
+  debt_smart_followup: [
+    'تحية طيبة من {store}! رسالة سريعة لتذكيركم بسداد مستحقات {product}، {details}. يمكنكم السداد أو إرسال الحوالة مباشرة عبر الرقم {phone} أو مراجعتنا في {address}. شاكرين تعاونكم الدائم!',
+    'تذكير سريع ولطيف من {store}: حان موعد تسوية رصيد {product} ({details}). خطوة بسيطة عبر التحويل وإرسال الإيصال على {phone} — موقعنا {address}. نقدر التزامكم!',
+    'مساء الخير من {store}! نذكركم بوجود مبلغ قيد السداد لـ {product}، {details}. يسعدنا استلام حوالتكم أو تواصلكم اليوم عبر {phone} أو في {address}.',
+  ],
+};
 
 export function renderTemplateVoiceoverCopy(params: {
   template: MarketingTemplate;
@@ -286,14 +448,31 @@ export function renderTemplateVoiceoverCopy(params: {
   productDetails: string;
   phone: string;
   address: string;
+  variationIndex?: number;
 }): string {
+  const isCollection = params.template.category === TemplateCategory.COLLECTION;
   const store = params.storeName.trim() || 'متجر النخبة الحديثة';
-  const product = params.productName.trim() || 'المنتج المميز';
-  const details = params.productDetails.trim() || 'بجودة عالية ومواصفات عملية وضمان شامل';
+  const product =
+    params.productName.trim() || (isCollection ? 'الحساب والفاتورة المستحقة' : 'المنتج المميز');
+  const details =
+    params.productDetails.trim() ||
+    (isCollection
+      ? 'الرصيد المستحق السداد خلال هذا الأسبوع عبر التحويل أو الدفع المباشر'
+      : 'بجودة عالية ومواصفات عملية وضمان شامل');
   const contact = params.phone.trim() || '777123456';
   const loc = params.address.trim() || 'فرعنا الرئيسي';
 
-  return params.template.defaultVoiceoverCopy
+  const variations = TEMPLATE_COPY_VARIATIONS[params.template.id];
+  const rawTemplate =
+    variations && variations.length > 0
+      ? variations[
+          params.variationIndex !== undefined
+            ? ((params.variationIndex % variations.length) + variations.length) % variations.length
+            : Math.floor(Math.random() * variations.length)
+        ]
+      : params.template.defaultVoiceoverCopy;
+
+  return rawTemplate
     .replaceAll('{store}', store)
     .replaceAll('{product}', product)
     .replaceAll('{details}', details)
