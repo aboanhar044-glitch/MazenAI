@@ -262,6 +262,78 @@ export function encodePcmToWavBlob(samples: Float32Array, sampleRate = TARGET_SA
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
+function timeScaleWsola(
+  input: Float32Array,
+  sampleRate: number,
+  speedRatio: number
+): Float32Array {
+  if (input.length === 0 || Math.abs(speedRatio - 1) < 0.015) {
+    return input;
+  }
+
+  const winLen = Math.max(256, Math.round(sampleRate * 0.042));
+  const synHop = Math.floor(winLen / 2);
+  const analysisHop = Math.max(32, synHop * speedRatio);
+  const searchRadius = Math.max(16, Math.round(sampleRate * 0.008));
+
+  const targetLen = Math.max(winLen, Math.round(input.length / speedRatio));
+  const output = new Float32Array(targetLen);
+  const hann = new Float32Array(winLen);
+  for (let i = 0; i < winLen; i++) {
+    hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / winLen));
+  }
+
+  // Copy initial half-window cleanly
+  const firstCopy = Math.min(winLen, input.length, targetLen);
+  for (let i = 0; i < firstCopy; i++) {
+    output[i] = input[i] * hann[i];
+  }
+
+  let prevNaturalPos = Math.round(analysisHop);
+  let outCursor = synHop;
+  let step = 1;
+
+  while (outCursor + winLen < targetLen) {
+    const nominalPos = Math.round(step * analysisHop);
+    const minSearch = Math.max(0, nominalPos - searchRadius);
+    const maxSearch = Math.min(input.length - winLen - 1, nominalPos + searchRadius);
+
+    let bestPos = Math.max(0, Math.min(input.length - winLen - 1, nominalPos));
+    if (maxSearch > minSearch && prevNaturalPos + synHop + winLen < input.length) {
+      let bestScore = -Infinity;
+      const refStart = prevNaturalPos;
+      for (let cand = minSearch; cand <= maxSearch; cand += 2) {
+        let dot = 0;
+        let energyRef = 0;
+        let energyCand = 0;
+        for (let k = 0; k < synHop; k += 4) {
+          const r = input[refStart + k];
+          const c = input[cand + k];
+          dot += r * c;
+          energyRef += r * r;
+          energyCand += c * c;
+        }
+        const denom = Math.sqrt(energyRef * energyCand) + 1e-6;
+        const score = dot / denom;
+        if (score > bestScore) {
+          bestScore = score;
+          bestPos = cand;
+        }
+      }
+    }
+
+    for (let i = 0; i < winLen; i++) {
+      output[outCursor + i] += input[bestPos + i] * hann[i];
+    }
+
+    prevNaturalPos = bestPos + synHop;
+    outCursor += synHop;
+    step += 1;
+  }
+
+  return output;
+}
+
 export async function synthesizeVoiceover(params: {
   text: string;
   voiceId: string;
@@ -271,7 +343,8 @@ export async function synthesizeVoiceover(params: {
   signal?: AbortSignal;
 }): Promise<VoiceAudioResult> {
   const profile = VOICE_PROFILES.find((v) => v.id === params.voiceId) ?? VOICE_PROFILES[0];
-  const finalRate = Math.max(0.7, Math.min(1.45, (params.rateMultiplier ?? 1.0) * (profile.speechRate / 1.0)));
+  const finalRate = Math.max(0.7, Math.min(1.45, (params.rateMultiplier ?? 1.0) * profile.speechRate));
+  const finalPitch = Math.max(0.75, Math.min(1.3, (params.pitchMultiplier ?? 1.0) * profile.pitch));
 
   const ttsResult = await synthesizeTtsAudio({
     text: params.text,
@@ -341,12 +414,11 @@ export async function synthesizeVoiceover(params: {
     }
   }
 
-  // Apply subtle speaker pitch & speed adjustment through resampling factor
-  const profilePitchMod = 1 + (profile.pitch - 1) * 0.4;
-  const pitchShift = Math.max(0.85, Math.min(1.2, (params.pitchMultiplier ?? 1.0) * profilePitchMod));
-  const combinedRate = Math.max(0.72, Math.min(1.4, finalRate * (1 + (pitchShift - 1) * 0.25)));
-  const resampled = resampleFloat32(channelData, sourceSampleRate, TARGET_SAMPLE_RATE, combinedRate);
-  const mastered = masterVoicePcm(resampled);
+  // Step 1: resample at finalPitch to shift vocal pitch cleanly
+  const pitchShifted = resampleFloat32(channelData, sourceSampleRate, TARGET_SAMPLE_RATE, finalPitch);
+  // Step 2: WSOLA time-scale so playback speed matches finalRate independently of pitch
+  const tempoAdjusted = timeScaleWsola(pitchShifted, TARGET_SAMPLE_RATE, finalRate / finalPitch);
+  const mastered = masterVoicePcm(tempoAdjusted);
   const durationSeconds = mastered.length / TARGET_SAMPLE_RATE;
 
   return {
@@ -354,6 +426,29 @@ export async function synthesizeVoiceover(params: {
     durationSeconds,
     usedTts: true,
   };
+}
+
+const previewAudioCache = new Map<string, string>();
+
+export async function generateVoicePreviewAudioUrl(params: {
+  voiceId: string;
+  signal?: AbortSignal;
+}): Promise<string> {
+  const cached = previewAudioCache.get(params.voiceId);
+  if (cached) return cached;
+
+  const profile = VOICE_PROFILES.find((v) => v.id === params.voiceId) ?? VOICE_PROFILES[0];
+  const voiceResult = await synthesizeVoiceover({
+    text: profile.sampleText,
+    voiceId: profile.id,
+    templateId: 'product_launch',
+    signal: params.signal,
+  });
+
+  const wavBlob = encodePcmToWavBlob(voiceResult.samples44kMono, TARGET_SAMPLE_RATE);
+  const audioUrl = URL.createObjectURL(wavBlob);
+  previewAudioCache.set(params.voiceId, audioUrl);
+  return audioUrl;
 }
 
 export async function generateStandaloneVoiceoverFile(params: {

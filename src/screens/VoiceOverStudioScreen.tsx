@@ -11,10 +11,11 @@ import {
   Share2,
   Sparkles,
 } from 'lucide-react';
-import { OptionListModal, StudioSelectorRow } from '../components/OptionPickers';
+import { VoicePickerModal, VoiceSelectorField } from '../components/OptionPickers';
 import { StudioHeader, StudioRoute } from '../components/StudioHeader';
 import { VOICE_PROFILES } from '../data/presetsCatalog';
 import { StudioFormState, VoiceOverState } from '../data/studioModels';
+import { useVoicePreview } from '../hooks/useVoicePreview';
 
 interface VoiceOverStudioScreenProps {
   formState: StudioFormState;
@@ -50,10 +51,11 @@ export const VoiceOverStudioScreen: React.FC<VoiceOverStudioScreenProps> = ({
   onNavigate,
 }) => {
   const [showVoicePicker, setShowVoicePicker] = useState(false);
+  const { previewState, togglePreview, stopPreview, clearError } = useVoicePreview();
 
   const accent = formState.selectedTemplate.accentHex;
-  const voiceLabel =
-    VOICE_PROFILES.find((v) => v.id === formState.voiceId)?.label ?? VOICE_PROFILES[0].label;
+  const selectedVoice =
+    VOICE_PROFILES.find((v) => v.id === formState.voiceId) ?? VOICE_PROFILES[0];
 
   const isGenerating = voiceOverState.status === 'generating';
 
@@ -61,7 +63,10 @@ export const VoiceOverStudioScreen: React.FC<VoiceOverStudioScreenProps> = ({
     <div className="min-h-screen bg-[#070B14] flex flex-col">
       <StudioHeader
         activeRoute="voiceover"
-        onNavigate={onNavigate}
+        onNavigate={(route) => {
+          stopPreview();
+          onNavigate(route);
+        }}
         selectedTemplateTitle={formState.selectedTemplate.title}
       />
 
@@ -88,7 +93,10 @@ export const VoiceOverStudioScreen: React.FC<VoiceOverStudioScreenProps> = ({
               </div>
               <button
                 type="button"
-                onClick={onChangeTemplate}
+                onClick={() => {
+                  stopPreview();
+                  onChangeTemplate();
+                }}
                 style={{ borderColor: `${accent}99`, color: accent }}
                 className="h-10 px-3.5 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 hover:bg-white/5 transition-colors cursor-pointer"
               >
@@ -155,10 +163,17 @@ export const VoiceOverStudioScreen: React.FC<VoiceOverStudioScreenProps> = ({
                 <h2 className="text-sm sm:text-base font-bold">إعدادات المعلق والصوت</h2>
               </div>
 
-              <StudioSelectorRow
-                label="صوت المعلق العربي"
-                selectedText={voiceLabel}
-                onClick={() => setShowVoicePicker(true)}
+              <VoiceSelectorField
+                label="صوت المعلق العربي (8 أصوات رجالية + 8 نسائية)"
+                selectedVoice={selectedVoice}
+                previewState={previewState}
+                onOpenPicker={() => {
+                  clearError();
+                  setShowVoicePicker(true);
+                }}
+                onTogglePreview={(id) => {
+                  void togglePreview(id);
+                }}
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -221,7 +236,10 @@ export const VoiceOverStudioScreen: React.FC<VoiceOverStudioScreenProps> = ({
             <button
               type="button"
               disabled={isGenerating}
-              onClick={onGenerateAudioFile}
+              onClick={() => {
+                stopPreview();
+                onGenerateAudioFile();
+              }}
               className={`w-full h-14 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2.5 transition-all ${
                 isGenerating
                   ? 'bg-slate-700 cursor-not-allowed'
@@ -279,14 +297,20 @@ export const VoiceOverStudioScreen: React.FC<VoiceOverStudioScreenProps> = ({
         </div>
       </main>
 
-      <OptionListModal
+      <VoicePickerModal
         isOpen={showVoicePicker}
-        title="صوت المعلق العربي"
-        items={VOICE_PROFILES}
-        itemLabel={(v) => v.label}
-        isSelected={(v) => v.id === formState.voiceId}
-        onSelect={(v) => onUpdateField('voiceId', v.id)}
-        onClose={() => setShowVoicePicker(false)}
+        voices={VOICE_PROFILES}
+        selectedVoiceId={formState.voiceId}
+        previewState={previewState}
+        onTogglePreview={(id) => {
+          void togglePreview(id);
+        }}
+        onSelectVoice={(id) => onUpdateField('voiceId', id)}
+        onClose={() => {
+          stopPreview();
+          clearError();
+          setShowVoicePicker(false);
+        }}
       />
     </div>
   );

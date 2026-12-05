@@ -16,8 +16,11 @@ import {
   SceneTypesPickerModal,
   StudioSelectorRow,
   VideoStylePickerModal,
+  VoicePickerModal,
+  VoiceSelectorField,
 } from '../components/OptionPickers';
 import { StudioHeader, StudioRoute } from '../components/StudioHeader';
+import { useVoicePreview } from '../hooks/useVoicePreview';
 import { VideoPreviewPanel } from '../components/VideoPreviewPanel';
 import {
   AUDIO_MODE_OPTIONS,
@@ -74,6 +77,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
   const [activeModal, setActiveModal] = useState<ActiveModal>('NONE');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previewAnchorRef = useRef<HTMLDivElement | null>(null);
+  const { previewState, togglePreview, stopPreview, clearError } = useVoicePreview();
 
   const isGenerating = productionState.status === 'processing';
   const isCollectionTemplate = formState.selectedTemplate.category === TemplateCategory.COLLECTION;
@@ -83,8 +87,8 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
     STORE_DISPLAY_MODES.find((m) => m.id === formState.displayModeId)?.label ??
     STORE_DISPLAY_MODES[0].label;
 
-  const voiceLabel =
-    VOICE_PROFILES.find((v) => v.id === formState.voiceId)?.label ?? VOICE_PROFILES[0].label;
+  const selectedVoice =
+    VOICE_PROFILES.find((v) => v.id === formState.voiceId) ?? VOICE_PROFILES[0];
 
   const sceneTypesSummary =
     formState.selectedSceneTypes.length === 0
@@ -94,6 +98,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
           .join(' · ');
 
   const handleGenerateClick = async () => {
+    stopPreview();
     const started = await onGenerateVideo();
     if (started && window.innerWidth < 1024) {
       previewAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -104,7 +109,10 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
     <div className="min-h-screen bg-[#070B14] flex flex-col">
       <StudioHeader
         activeRoute="studio"
-        onNavigate={onNavigate}
+        onNavigate={(route) => {
+          stopPreview();
+          onNavigate(route);
+        }}
         selectedTemplateTitle={formState.selectedTemplate.title}
       />
 
@@ -141,7 +149,10 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={onChangeTemplate}
+                    onClick={() => {
+                      stopPreview();
+                      onChangeTemplate();
+                    }}
                     style={{ borderColor: `${accent}99`, color: accent }}
                     className="h-10 px-3.5 rounded-xl border text-xs font-bold whitespace-nowrap hover:bg-white/5 transition-colors cursor-pointer"
                   >
@@ -392,13 +403,20 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
                   selectedText={formState.storeNeed}
                   onClick={() => setActiveModal('STORE_NEED')}
                 />
-
-                <StudioSelectorRow
-                  label="صوت المعلق العربي"
-                  selectedText={voiceLabel}
-                  onClick={() => setActiveModal('VOICE_PROFILE')}
-                />
               </div>
+
+              <VoiceSelectorField
+                label="صوت المعلق العربي (8 أصوات رجالية + 8 نسائية)"
+                selectedVoice={selectedVoice}
+                previewState={previewState}
+                onOpenPicker={() => {
+                  clearError();
+                  setActiveModal('VOICE_PROFILE');
+                }}
+                onTogglePreview={(id) => {
+                  void togglePreview(id);
+                }}
+              />
 
               {/* Clean Audio & Ambience Control */}
               <div className="pt-2">
@@ -528,6 +546,7 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
               actionFeedback={formState.actionFeedback}
               onCancelGeneration={onCancelGeneration}
               onRetryGeneration={() => {
+                stopPreview();
                 void onGenerateVideo();
               }}
               onSaveToDevice={onSaveVideoToDevice}
@@ -566,14 +585,20 @@ export const StudioScreen: React.FC<StudioScreenProps> = ({
         onClose={() => setActiveModal('NONE')}
       />
 
-      <OptionListModal
+      <VoicePickerModal
         isOpen={activeModal === 'VOICE_PROFILE'}
-        title="صوت المعلق العربي"
-        items={VOICE_PROFILES}
-        itemLabel={(v) => v.label}
-        isSelected={(v) => v.id === formState.voiceId}
-        onSelect={(v) => onUpdateField('voiceId', v.id)}
-        onClose={() => setActiveModal('NONE')}
+        voices={VOICE_PROFILES}
+        selectedVoiceId={formState.voiceId}
+        previewState={previewState}
+        onTogglePreview={(id) => {
+          void togglePreview(id);
+        }}
+        onSelectVoice={(id) => onUpdateField('voiceId', id)}
+        onClose={() => {
+          stopPreview();
+          clearError();
+          setActiveModal('NONE');
+        }}
       />
 
       <SceneTypesPickerModal

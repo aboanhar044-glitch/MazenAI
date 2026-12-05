@@ -19,7 +19,7 @@ let sharedAiClient: GoogleGenAI | null = null;
 let sharedTtsAiClient: GoogleGenAI | null = null;
 
 function getGeminiApiKey(): string {
-  return process.env.GEMINI_API_KEY?.trim() || '';
+  return process.env.GEMINI_API_KEY?.trim() || process.env.API_KEY?.trim() || '';
 }
 
 function hasGeminiApiKey(): boolean {
@@ -30,7 +30,7 @@ function ensureClients(): { ai: GoogleGenAI; ttsAi: GoogleGenAI } {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     throw new Error(
-      'مفتاح Gemini API غير مضبوط في إعدادات الخادم (GEMINI_API_KEY). يرجى إضافته من إعدادات متغيرات البيئة.'
+      'مفتاح Gemini API غير مضبوط في إعدادات الخادم (GEMINI_API_KEY). يرجى إضافته من Settings > Secrets.'
     );
   }
   if (apiKey !== cachedApiKey || !sharedAiClient || !sharedTtsAiClient) {
@@ -222,37 +222,79 @@ interface VoiceTtsMapping {
 }
 
 const VOICE_TTS_MAP: Record<string, VoiceTtsMapping> = {
+  // 8 Male Voices
   'ar-SA-HamedNeural': {
     voiceName: 'Fenrir',
-    style: 'Enthusiastic, persuasive Saudi Gulf Arabic male commercial narrator',
-  },
-  'ar-SA-ZariyahNeural': {
-    voiceName: 'Kore',
-    style: 'Clear, engaging Saudi Gulf Arabic female commercial narrator',
-  },
-  'ar-EG-ShakirNeural': {
-    voiceName: 'Puck',
-    style: 'Energetic, friendly Egyptian Arabic male commercial host',
-  },
-  'ar-EG-SalmaNeural': {
-    voiceName: 'Zephyr',
-    style: 'Warm, natural Egyptian Arabic female commercial narrator',
+    style:
+      'Strictly adult male Arabic speaker, enthusiastic persuasive Saudi Gulf male commercial narrator, masculine voice',
   },
   'ar-AE-HamdanNeural': {
     voiceName: 'Charon',
-    style: 'Confident, luxurious Emirati Gulf Arabic male brand voice',
+    style:
+      'Strictly adult male Arabic speaker, deep resonant authoritative Emirati Gulf male brand voice, masculine baritone',
+  },
+  'ar-EG-ShakirNeural': {
+    voiceName: 'Fenrir',
+    style:
+      'Strictly adult male Arabic speaker, energetic warm Egyptian male commercial host, masculine baritone',
   },
   'ar-JO-TaimNeural': {
     voiceName: 'Charon',
-    style: 'Clear, articulate Modern Standard Arabic male presenter',
+    style:
+      'Strictly adult male Arabic speaker, clear articulate Modern Standard Arabic male presenter, masculine baritone',
   },
   'ar-LB-RamiNeural': {
     voiceName: 'Puck',
-    style: 'Modern, smooth Levantine Arabic male commercial narrator',
+    style:
+      'Strictly adult male Arabic speaker, confident modern Levantine Lebanese male commercial narrator, adult masculine voice',
+  },
+  'ar-KW-FahedNeural': {
+    voiceName: 'Fenrir',
+    style:
+      'Strictly adult male Arabic speaker, fast-paced punchy Kuwaiti Gulf male promo announcer, masculine voice',
+  },
+  'ar-SY-LaithNeural': {
+    voiceName: 'Charon',
+    style:
+      'Strictly adult male Arabic speaker, deep cinematic bass-baritone Levantine male announcer for product launches',
+  },
+  'ar-MA-JamalNeural': {
+    voiceName: 'Charon',
+    style:
+      'Strictly adult male Arabic speaker, warm calm trustworthy Maghrebi male storyteller, deep masculine voice',
+  },
+  // 8 Female Voices
+  'ar-SA-ZariyahNeural': {
+    voiceName: 'Kore',
+    style: 'Adult female Arabic speaker, clear engaging Saudi Gulf female commercial narrator',
+  },
+  'ar-EG-SalmaNeural': {
+    voiceName: 'Zephyr',
+    style: 'Adult female Arabic speaker, warm natural Egyptian female UGC reviewer',
   },
   'ar-QA-AmalNeural': {
     voiceName: 'Kore',
-    style: 'Refined, expressive Qatari Gulf Arabic female narrator',
+    style: 'Adult female Arabic speaker, refined expressive Qatari Gulf female luxury narrator',
+  },
+  'ar-LB-LaylaNeural': {
+    voiceName: 'Zephyr',
+    style: 'Adult female Arabic speaker, chic upbeat Lebanese female lifestyle and beauty narrator',
+  },
+  'ar-AE-FatimaNeural': {
+    voiceName: 'Kore',
+    style: 'Adult female Arabic speaker, confident welcoming Emirati Gulf female brand presenter',
+  },
+  'ar-JO-SanaNeural': {
+    voiceName: 'Kore',
+    style: 'Adult female Arabic speaker, crisp structured Modern Standard Arabic female explainer voice',
+  },
+  'ar-KW-NouraNeural': {
+    voiceName: 'Zephyr',
+    style: 'Adult female Arabic speaker, cheerful lively Kuwaiti Gulf female social reel host',
+  },
+  'ar-MA-MounaNeural': {
+    voiceName: 'Kore',
+    style: 'Adult female Arabic speaker, soft friendly comforting Maghrebi female lifestyle narrator',
   },
 };
 
@@ -627,113 +669,6 @@ function composeKeylessScript(params: {
   return { fullVoiceover, scenes };
 }
 
-function sanitizeTextForTts(input: string): string {
-  return input
-    .replace(/[*#_~`>|]/g, ' ')
-    .replace(/[\u{1F300}-\u{1FAFF}]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function splitTextForTts(text: string, maxLen = 165): string[] {
-  const clean = sanitizeTextForTts(text);
-  if (!clean) return [];
-  if (clean.length <= maxLen) return [clean];
-
-  const sentences = clean
-    .split(/(?<=[.،؟!\n])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  const chunks: string[] = [];
-  let current = '';
-
-  const pushCurrent = () => {
-    if (current.trim()) {
-      chunks.push(current.trim());
-      current = '';
-    }
-  };
-
-  for (const sentence of sentences) {
-    if (sentence.length > maxLen) {
-      pushCurrent();
-      const words = sentence.split(/\s+/);
-      for (const word of words) {
-        if (!word) continue;
-        if (word.length > maxLen) {
-          pushCurrent();
-          for (let i = 0; i < word.length; i += maxLen) {
-            chunks.push(word.slice(i, i + maxLen));
-          }
-          continue;
-        }
-        if ((current ? `${current} ${word}` : word).length > maxLen) {
-          pushCurrent();
-          current = word;
-        } else {
-          current = current ? `${current} ${word}` : word;
-        }
-      }
-      pushCurrent();
-      continue;
-    }
-
-    const candidate = current ? `${current} ${sentence}` : sentence;
-    if (candidate.length > maxLen) {
-      pushCurrent();
-      current = sentence;
-    } else {
-      current = candidate;
-    }
-  }
-  pushCurrent();
-
-  return chunks;
-}
-
-async function synthesizeFreeArabicTts(text: string): Promise<{
-  audioBase64: string;
-  audioSegments: string[];
-  mimeType: string;
-}> {
-  const chunks = splitTextForTts(text, 165);
-  if (chunks.length === 0) {
-    throw new Error('النص المطلوب تحويله إلى صوت فارغ.');
-  }
-
-  const segments: string[] = [];
-  for (const chunk of chunks) {
-    const audioBuf = await withRetry(async () => {
-      const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(
-        chunk
-      )}&tl=ar&client=tw-ob`;
-      const resp = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-          Referer: 'https://translate.google.com/',
-        },
-      });
-      if (!resp.ok) {
-        throw new Error(`Free TTS HTTP ${resp.status}`);
-      }
-      const arr = await resp.arrayBuffer();
-      if (arr.byteLength === 0) {
-        throw new Error('Empty audio segment returned from free TTS');
-      }
-      return Buffer.from(arr).toString('base64');
-    }, 2);
-    segments.push(audioBuf);
-  }
-
-  return {
-    audioBase64: segments[0],
-    audioSegments: segments,
-    mimeType: 'audio/mpeg',
-  };
-}
-
 export const app = express();
 
 app.use((req: Request, _res: Response, next: NextFunction) => {
@@ -752,7 +687,7 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 app.use(express.json({ limit: '25mb' }));
 
 app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({ ok: true, hasApiKey: Boolean(process.env.GEMINI_API_KEY?.trim()) });
+  res.json({ ok: true, hasApiKey: hasGeminiApiKey() });
 });
 
 app.post('/api/ai/analyze-images', async (req: Request, res: Response) => {
@@ -1220,73 +1155,57 @@ app.post('/api/ai/tts', async (req: Request, res: Response) => {
       return;
     }
 
-    if (!hasGeminiApiKey()) {
-      const freeAudio = await synthesizeFreeArabicTts(cleanText);
-      res.json(freeAudio);
-      return;
-    }
-
     const voiceCfg = VOICE_TTS_MAP[voiceId ?? ''] ?? VOICE_TTS_MAP['ar-SA-HamedNeural'];
     const templateTone = TEMPLATE_TTS_STYLE[templateId ?? ''] ?? 'confident clear commercial tone';
     const stylePrompt = `${voiceCfg.style}, ${templateTone}, natural Arabic pronunciation`;
 
-    try {
-      const { ttsAi } = ensureClients();
-      const response = await withRetry(() =>
-        ttsAi.models.generateContent({
-          model: TTS_MODEL,
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: cleanText,
-                  speechMetadata: {
-                    style: stylePrompt,
-                  },
+    const { ttsAi } = ensureClients();
+    const response = await withRetry(() =>
+      ttsAi.models.generateContent({
+        model: TTS_MODEL,
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: cleanText,
+                speechMetadata: {
+                  style: stylePrompt,
                 },
-              ],
-            },
-          ],
-          config: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: voiceCfg.voiceName,
-                },
+              },
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: {
+                voiceName: voiceCfg.voiceName,
               },
             },
           },
-        })
-      );
+        },
+      })
+    );
 
-      const parts = response.candidates?.[0]?.content?.parts ?? [];
-      let base64Audio: string | undefined;
-      let mimeType = 'audio/wav';
-      for (const part of parts) {
-        if (part.inlineData?.data) {
-          base64Audio = part.inlineData.data;
-          mimeType = part.inlineData.mimeType || 'audio/wav';
-          break;
-        }
+    const parts = response.candidates?.[0]?.content?.parts ?? [];
+    let base64Audio: string | undefined;
+    let mimeType = 'audio/wav';
+    for (const part of parts) {
+      if (part.inlineData?.data) {
+        base64Audio = part.inlineData.data;
+        mimeType = part.inlineData.mimeType || 'audio/wav';
+        break;
       }
-
-      if (!base64Audio) {
-        const freeAudio = await synthesizeFreeArabicTts(cleanText);
-        res.json(freeAudio);
-        return;
-      }
-
-      res.json({ audioBase64: base64Audio, mimeType });
-    } catch (geminiErr) {
-      if (shouldFallbackToFreeEngine(geminiErr)) {
-        const freeAudio = await synthesizeFreeArabicTts(cleanText);
-        res.json(freeAudio);
-        return;
-      }
-      throw geminiErr;
     }
+
+    if (!base64Audio) {
+      res.status(502).json({ error: 'لم يُعد محرك النطق ملفاً صوتياً.' });
+      return;
+    }
+
+    res.json({ audioBase64: base64Audio, mimeType });
   } catch (err) {
     const { status, message } = formatGeminiError(err, 'تعذر توليد التعليق الصوتي');
     res.status(status).json({ error: message });
